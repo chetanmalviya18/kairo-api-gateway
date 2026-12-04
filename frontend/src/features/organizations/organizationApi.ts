@@ -20,9 +20,9 @@ export interface OrganizationStatusRequest {
 
 export interface TenantAdmin {
   id: number
+  organizationId: number
   username: string
   enabled: boolean
-  createdAt: string
 }
 
 export interface TenantAdminRequest {

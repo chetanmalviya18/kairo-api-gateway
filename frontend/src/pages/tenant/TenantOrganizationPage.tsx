@@ -170,7 +170,9 @@ export default function TenantOrganizationPage() {
               onChange={(e) => {
                 setForm({ name: e.target.value })
                 if (apiError?.fieldErrors?.name) {
-                  setApiError(prev => prev ? { ...prev, fieldErrors: { ...prev.fieldErrors, name: '' } } : null)
+                  const updated = { ...apiError.fieldErrors }
+                  delete updated.name
+                  setApiError({ ...apiError, fieldErrors: updated })
                 }
               }}
               placeholder="Organization Name"

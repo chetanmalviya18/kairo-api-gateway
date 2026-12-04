@@ -15,10 +15,16 @@ import RoutesPage from '@/pages/tenant/RoutesPage'
 import HeaderRulesPage from '@/pages/tenant/HeaderRulesPage'
 import TenantAuditRecordsPage from '@/pages/tenant/TenantAuditRecordsPage'
 
+function getDefaultRouteForRole(role: string | null) {
+  if (role === 'PLATFORM_ADMIN') return '/platform'
+  if (role === 'TENANT_ADMIN') return '/tenant'
+  return '/unauthorized'
+}
+
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   const { token, role } = useAppSelector((s) => s.auth)
   if (token) {
-    return <Navigate to={role === 'PLATFORM_ADMIN' ? '/platform' : '/tenant'} replace />
+    return <Navigate to={getDefaultRouteForRole(role)} replace />
   }
   return <>{children}</>
 }
@@ -26,7 +32,7 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
 function RootRedirect() {
   const { token, role } = useAppSelector((s) => s.auth)
   if (token) {
-    return <Navigate to={role === 'PLATFORM_ADMIN' ? '/platform' : '/tenant'} replace />
+    return <Navigate to={getDefaultRouteForRole(role)} replace />
   }
   return <Navigate to="/login" replace />
 }

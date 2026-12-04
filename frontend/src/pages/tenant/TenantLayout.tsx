@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { logout } from '@/features/auth/authSlice'
 import { Route, Building2, ShieldCheck } from 'lucide-react'
@@ -22,9 +22,9 @@ export default function TenantLayout() {
     <div className="app-shell">
       {/* Sidebar */}
       <aside className="sidebar">
-        <a className="brand" href="/tenant/routes">
+        <Link className="brand" to="/tenant/routes">
           <KairoLogo size="sm" subtitle="TENANT" theme="dark" />
-        </a>
+        </Link>
 
         <nav className="navigation" aria-label="Main navigation">
           <NavLink

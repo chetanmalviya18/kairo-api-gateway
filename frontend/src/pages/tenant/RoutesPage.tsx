@@ -88,10 +88,10 @@ export default function RoutesPage() {
   const filteredRoutes = routes.filter((r) => {
     const q = searchTerm.toLowerCase()
     return (
-      r.routeId.toLowerCase().includes(q) ||
-      r.name.toLowerCase().includes(q) ||
-      r.pathPattern.toLowerCase().includes(q) ||
-      r.targetBaseUrl.toLowerCase().includes(q)
+      (r.routeId?.toLowerCase().includes(q) ?? false) ||
+      (r.name?.toLowerCase().includes(q) ?? false) ||
+      (r.pathPattern?.toLowerCase().includes(q) ?? false) ||
+      (r.targetBaseUrl?.toLowerCase().includes(q) ?? false)
     )
   })
 
@@ -185,7 +185,7 @@ export default function RoutesPage() {
                         <span className="font-mono text-[10px] bg-paper px-1.5 py-0.5 rounded border border-line text-ink">
                           {route.allowedMethods.join(', ')}
                         </span>
-                        {route.requestsPerMinute && (
+                        {route.requestsPerMinute != null && (
                           <span className="font-mono text-[10px] bg-paper px-1.5 py-0.5 rounded border border-line text-muted">
                             {route.requestsPerMinute} req/m
                           </span>

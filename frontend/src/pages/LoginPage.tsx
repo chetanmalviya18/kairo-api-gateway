@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { useNavigate, Navigate } from 'react-router-dom'
+import { useNavigate, Navigate, Link } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { setCredentials } from '@/features/auth/authSlice'
 import { login } from '@/features/auth/authApi'
@@ -19,17 +19,22 @@ export default function LoginPage() {
 
   // Redirect authenticated users away from the login page
   if (token) {
-    return <Navigate to={role === 'PLATFORM_ADMIN' ? '/platform' : '/tenant'} replace />
+    const target = role === 'PLATFORM_ADMIN' ? '/platform' : role === 'TENANT_ADMIN' ? '/tenant' : '/unauthorized'
+    return <Navigate to={target} replace />
   }
 
   const { mutate, isPending, error, reset } = useMutation({
     mutationFn: login,
     onSuccess: (data, variables) => {
+      if (data.role !== 'PLATFORM_ADMIN' && data.role !== 'TENANT_ADMIN') {
+        navigate('/unauthorized')
+        return
+      }
       dispatch(
         setCredentials({
           token: data.token,
           tokenType: data.tokenType,
-          role: data.role as 'PLATFORM_ADMIN' | 'TENANT_ADMIN',
+          role: data.role,
           username: variables.username,
           organizationId: data.organizationId,
         })
@@ -49,9 +54,9 @@ export default function LoginPage() {
     <div className="login-shell">
       {/* ================= LEFT PARTITION: STORY ================= */}
       <section className="login-story">
-        <a className="brand" href="/" aria-label="Kairo Gateway Home">
+        <Link className="brand" to="/" aria-label="Kairo Gateway Home">
           <KairoLogo size="lg" subtitle="GATEWAY" theme="dark" />
-        </a>
+        </Link>
 
         <div className="story-copy">
           <p className="eyebrow">EDGE TRAFFIC & INGRESS MESH</p>

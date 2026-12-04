@@ -19,7 +19,7 @@ export default function FormErrorBanner({ error, className = '' }: Props) {
   }
 
   const { message, fieldErrors, status } = error
-  const fieldEntries = Object.entries(fieldErrors || {})
+  const fieldEntries = Object.entries(fieldErrors || {}).filter(([, msg]) => Boolean(msg))
 
   return (
     <div className={`form-error flex flex-col items-start gap-1.5 ${className}`} role="alert">

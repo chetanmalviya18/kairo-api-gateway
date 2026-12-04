@@ -131,7 +131,11 @@ export default function RouteFormModal({
 
   const updateHeaderRule = (index: number, field: keyof HeaderRuleRequest, value: string) => {
     const updated = [...headerRules]
-    updated[index] = { ...updated[index], [field]: value }
+    const nextRule = { ...updated[index], [field]: value }
+    if (field === 'action' && value === 'REMOVE') {
+      nextRule.headerValue = ''
+    }
+    updated[index] = nextRule
     setHeaderRules(updated)
   }
 
@@ -143,12 +147,12 @@ export default function RouteFormModal({
     e.preventDefault()
     setApiError(null)
 
-    if (tenantSlug && !pathPattern.startsWith(`/${tenantSlug}/`)) {
+    if (activeSlug && !pathPattern.startsWith(`/${activeSlug}/`)) {
       setApiError({
         status: 400,
         message: 'Validation Failed',
-        fieldErrors: { pathPattern: `Path Pattern must start with /${tenantSlug}/` },
-        formattedMessage: `Validation Failed (pathPattern: Must start with /${tenantSlug}/)`,
+        fieldErrors: { pathPattern: `Path Pattern must start with /${activeSlug}/` },
+        formattedMessage: `Validation Failed (pathPattern: Must start with /${activeSlug}/)`,
       })
       return
     }
@@ -205,6 +209,13 @@ export default function RouteFormModal({
       }
     }
 
+    const sanitizedRules: HeaderRuleRequest[] = headerRules.map((rule) => ({
+      direction: rule.direction,
+      action: rule.action,
+      headerName: rule.headerName.trim(),
+      headerValue: rule.action === 'ADD' ? rule.headerValue : undefined,
+    }))
+
     const payload: RouteRequest = {
       routeId,
       name,
@@ -216,7 +227,7 @@ export default function RouteFormModal({
       idempotencyEnabled,
       active,
       allowedMethods,
-      headerRules,
+      headerRules: sanitizedRules,
     }
 
     if (isEdit) {
@@ -231,8 +242,14 @@ export default function RouteFormModal({
   if (!isOpen) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] bg-[#17221d]/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-kairo-cream-border rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col my-8 overflow-hidden">
+    <div
+      className="fixed inset-0 z-[9999] bg-[#17221d]/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white border border-kairo-cream-border rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col my-8 overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-kairo-cream-border bg-kairo-cream/60">
           <div>
@@ -244,7 +261,9 @@ export default function RouteFormModal({
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close"
             className="text-muted-foreground hover:text-kairo-green p-1.5 rounded-lg hover:bg-white transition"
           >
             <X size={18} />
@@ -267,7 +286,9 @@ export default function RouteFormModal({
                 onChange={(e) => {
                   setRouteId(e.target.value)
                   if (apiError?.fieldErrors?.routeId) {
-                    setApiError(prev => prev ? { ...prev, fieldErrors: { ...prev.fieldErrors, routeId: '' } } : null)
+                    const updated = { ...apiError.fieldErrors }
+                    delete updated.routeId
+                    setApiError({ ...apiError, fieldErrors: updated })
                   }
                 }}
                 placeholder="e.g. users-service"
@@ -297,7 +318,9 @@ export default function RouteFormModal({
                 onChange={(e) => {
                   setName(e.target.value)
                   if (apiError?.fieldErrors?.name) {
-                    setApiError(prev => prev ? { ...prev, fieldErrors: { ...prev.fieldErrors, name: '' } } : null)
+                    const updated = { ...apiError.fieldErrors }
+                    delete updated.name
+                    setApiError({ ...apiError, fieldErrors: updated })
                   }
                 }}
                 placeholder="e.g. Users API Service"
@@ -325,10 +348,12 @@ export default function RouteFormModal({
                 onChange={(e) => {
                   setPathPattern(e.target.value)
                   if (apiError?.fieldErrors?.pathPattern) {
-                    setApiError(prev => prev ? { ...prev, fieldErrors: { ...prev.fieldErrors, pathPattern: '' } } : null)
+                    const updated = { ...apiError.fieldErrors }
+                    delete updated.pathPattern
+                    setApiError({ ...apiError, fieldErrors: updated })
                   }
                 }}
-                placeholder={tenantSlug ? `/${tenantSlug}/users/**` : '/users/**'}
+                placeholder={activeSlug ? `/${activeSlug}/users/**` : '/users/**'}
                 required
                 className={`w-full border rounded-lg px-3 py-2 text-sm font-mono bg-kairo-cream/30 focus:bg-white focus:outline-none focus:ring-2 ${
                   apiError?.fieldErrors?.pathPattern
@@ -340,7 +365,7 @@ export default function RouteFormModal({
                 <p className="text-[11px] text-red-600 font-medium mt-1">{apiError.fieldErrors.pathPattern}</p>
               ) : (
                 <p className="text-[10px] text-muted-foreground mt-0.5">
-                  {tenantSlug && `Must start with /${tenantSlug}/`}
+                  {activeSlug && `Must start with /${activeSlug}/`}
                 </p>
               )}
             </div>
@@ -355,7 +380,9 @@ export default function RouteFormModal({
                 onChange={(e) => {
                   setTargetPathPrefix(e.target.value)
                   if (apiError?.fieldErrors?.targetPathPrefix) {
-                    setApiError(prev => prev ? { ...prev, fieldErrors: { ...prev.fieldErrors, targetPathPrefix: '' } } : null)
+                    const updated = { ...apiError.fieldErrors }
+                    delete updated.targetPathPrefix
+                    setApiError({ ...apiError, fieldErrors: updated })
                   }
                 }}
                 placeholder="/api/v1"
@@ -382,7 +409,9 @@ export default function RouteFormModal({
               onChange={(e) => {
                 setTargetBaseUrl(e.target.value)
                 if (apiError?.fieldErrors?.targetBaseUrl) {
-                  setApiError(prev => prev ? { ...prev, fieldErrors: { ...prev.fieldErrors, targetBaseUrl: '' } } : null)
+                  const updated = { ...apiError.fieldErrors }
+                  delete updated.targetBaseUrl
+                  setApiError({ ...apiError, fieldErrors: updated })
                 }
               }}
               placeholder="http://users-service:8080"

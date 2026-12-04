@@ -24,10 +24,12 @@ export default function TenantAdminsPage() {
   const [isEdit, setIsEdit] = useState(false)
   const [form, setForm] = useState<TenantAdminRequest>({ username: '', password: '', enabled: true })
   const [apiError, setApiError] = useState<ParsedApiError | null>(null)
+  const [actionError, setActionError] = useState<ParsedApiError | null>(null)
 
-  const { data: admin, isLoading, error } = useQuery({
+  const { data: admin, isLoading, isError, error } = useQuery({
     queryKey: ['tenant-admin', id],
     queryFn: () => getTenantAdmin(id),
+    enabled: Number.isFinite(id) && id > 0,
   })
 
   const createMutation = useMutation({
@@ -59,16 +61,27 @@ export default function TenantAdminsPage() {
     mutationFn: (enabled: boolean) =>
       changeTenantAdminStatus(id, admin!.id, { enabled }),
     onSuccess: (updated) => {
+      setActionError(null)
       queryClient.setQueryData(['tenant-admin', id], updated)
       queryClient.invalidateQueries({ queryKey: ['tenant-admin', id] })
+    },
+    onError: (err: any) => {
+      setActionError(parseApiError(err, 'Failed to update tenant admin status'))
     },
   })
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteTenantAdmin(id),
     onSuccess: () => {
+      setActionError(null)
+      queryClient.setQueryData(['tenant-admin', id], undefined)
       queryClient.invalidateQueries({ queryKey: ['tenant-admin', id] })
       setShowForm(false)
+    },
+    onError: (err: any) => {
+      const parsed = parseApiError(err, 'Failed to delete tenant admin')
+      if (showForm) setApiError(parsed)
+      else setActionError(parsed)
     },
   })
 
@@ -101,7 +114,7 @@ export default function TenantAdminsPage() {
       return
     }
 
-    if (!isEdit && (!form.password || form.password.length < 8)) {
+    if (!form.password || form.password.length < 8) {
       setApiError({
         status: 400,
         message: 'Validation Failed',
@@ -112,14 +125,15 @@ export default function TenantAdminsPage() {
     }
 
     if (isEdit) {
-      updateMutation.mutate(form)
+      updateMutation.mutate({ ...form, username: form.username.trim() })
     } else {
-      createMutation.mutate(form)
+      createMutation.mutate({ ...form, username: form.username.trim() })
     }
   }
 
   const noAdmin =
     !admin && !isLoading && (error as any)?.response?.status === 404
+  const hasLoadError = !admin && !isLoading && isError && !noAdmin
 
   return (
     <section className="page-section">
@@ -138,7 +152,7 @@ export default function TenantAdminsPage() {
           <h1>Tenant administrator</h1>
           <p className="muted">Manage the primary administrator account for organization #{orgId}.</p>
         </div>
-        {(noAdmin || !admin) && !isLoading && (
+        {noAdmin && !isLoading && (
           <button
             onClick={openCreate}
             className="button button-primary"
@@ -149,10 +163,14 @@ export default function TenantAdminsPage() {
         )}
       </div>
 
+      <FormErrorBanner error={actionError} className="mb-4" />
+
       {isLoading ? (
         <div className="py-12 text-center text-muted text-xs animate-pulse">
           Loading administrator details…
         </div>
+      ) : hasLoadError ? (
+        <FormErrorBanner error={parseApiError(error, 'Failed to load tenant administrator')} />
       ) : noAdmin || !admin ? (
         <div className="table-card p-0">
           <div className="empty-state">
@@ -184,14 +202,12 @@ export default function TenantAdminsPage() {
 
             <div>
               <span>ORGANIZATION ID</span>
-              <strong className="font-mono">#{orgId}</strong>
+              <strong className="font-mono">#{admin.organizationId ?? orgId}</strong>
             </div>
 
             <div>
-              <span>CREATED AT</span>
-              <strong className="font-mono">
-                {admin.createdAt ? new Date(admin.createdAt).toLocaleString() : '—'}
-              </strong>
+              <span>USERNAME</span>
+              <strong className="font-mono">{admin.username}</strong>
             </div>
 
             <div>
@@ -296,7 +312,7 @@ export default function TenantAdminsPage() {
                       id="tenantAdminPassword"
                       type="password"
                       maxLength={100}
-                      placeholder={isEdit ? 'Leave blank to keep existing password' : 'Minimum 8 characters'}
+                      placeholder={isEdit ? 'Enter new password (min 8 characters)' : 'Minimum 8 characters'}
                       value={form.password}
                       onChange={(e) => {
                         setForm({ ...form, password: e.target.value })
@@ -306,7 +322,7 @@ export default function TenantAdminsPage() {
                           setApiError({ ...apiError, fieldErrors: updated })
                         }
                       }}
-                      required={!isEdit}
+                      required
                     />
                     {apiError?.fieldErrors?.password && (
                       <span className="field-error-msg">{apiError.fieldErrors.password}</span>

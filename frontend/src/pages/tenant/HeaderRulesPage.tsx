@@ -2,15 +2,18 @@ import { useQuery } from '@tanstack/react-query'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getRoute } from '@/features/routes/routeApi'
 import { ArrowLeft } from 'lucide-react'
+import { parseApiError } from '@/lib/errorHandler'
+import FormErrorBanner from '@/components/common/FormErrorBanner'
 
 export default function HeaderRulesPage() {
   const { routeId } = useParams<{ routeId: string }>()
   const navigate = useNavigate()
+  const numericRouteId = Number(routeId)
 
-  const { data: route, isLoading } = useQuery({
+  const { data: route, isLoading, isError, error } = useQuery({
     queryKey: ['route', routeId],
-    queryFn: () => getRoute(Number(routeId)),
-    enabled: !!routeId,
+    queryFn: () => getRoute(numericRouteId),
+    enabled: Number.isFinite(numericRouteId) && numericRouteId > 0,
   })
 
   return (
@@ -43,6 +46,8 @@ export default function HeaderRulesPage() {
         <div className="py-12 text-center text-muted text-xs animate-pulse">
           Loading header transformation rules…
         </div>
+      ) : isError ? (
+        <FormErrorBanner error={parseApiError(error, `Failed to load rules for route #${routeId}`)} />
       ) : !route ? (
         <div className="table-card p-0">
           <div className="empty-state">

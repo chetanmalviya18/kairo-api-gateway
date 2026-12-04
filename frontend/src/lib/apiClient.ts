@@ -1,4 +1,6 @@
 import axios from 'axios'
+import { store } from '@/app/store'
+import { logout } from '@/features/auth/authSlice'
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8081',
@@ -7,25 +9,17 @@ const apiClient = axios.create({
   },
 })
 
-// Attach JWT token and Correlation ID to every request
+// Attach JWT token to every request (X-Correlation-ID must come from the caller/client, not generated here)
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('kairo_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
 
-  // Ensure X-Correlation-ID is always present for end-to-end audit tracing
-  if (!config.headers['X-Correlation-ID']) {
-    config.headers['X-Correlation-ID'] =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `kairo-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
-  }
-
   return config
 })
 
-// Handle 401 — clear token and redirect to login (only for authenticated session requests, not auth/login)
+// Handle 401 — clear auth state and redirect to login (only for authenticated session requests, not auth/login)
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -34,7 +28,7 @@ apiClient.interceptors.response.use(
       const isAlreadyOnLoginPage = typeof window !== 'undefined' && window.location.pathname === '/login'
 
       if (!isLoginRequest) {
-        localStorage.removeItem('kairo_token')
+        store.dispatch(logout())
         if (!isAlreadyOnLoginPage) {
           window.location.href = '/login'
         }

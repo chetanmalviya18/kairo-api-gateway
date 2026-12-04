@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { logout } from '@/features/auth/authSlice'
 import { Building2 } from 'lucide-react'
@@ -22,9 +22,9 @@ export default function PlatformLayout() {
     <div className="app-shell">
       {/* Sidebar */}
       <aside className="sidebar">
-        <a className="brand" href="/platform/organizations">
+        <Link className="brand" to="/platform/organizations">
           <KairoLogo size="sm" subtitle="PLATFORM" theme="dark" />
-        </a>
+        </Link>
 
         <nav className="navigation" aria-label="Main navigation">
           <NavLink

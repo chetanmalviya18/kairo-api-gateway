@@ -1,5 +1,6 @@
-package in.kairo.apigateway.smart_gateway_service.dto;
+package in.kairo.apigateway.smart_gateway_service.model;
 
+import in.kairo.apigateway.smart_gateway_service.dto.GatewayRoute;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.springframework.web.util.pattern.PathPattern;

@@ -1,15 +1,13 @@
 package in.kairo.apigateway.smart_gateway_service.service;
 
-import in.kairo.apigateway.smart_gateway_service.dto.CompiledRoute;
+import in.kairo.apigateway.smart_gateway_service.model.CompiledRoute;
 import in.kairo.apigateway.smart_gateway_service.dto.GatewayRoute;
+import org.springframework.http.server.PathContainer;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Service
@@ -42,6 +40,17 @@ public class RouteRegistry {
         });
 
         routes.set(Collections.unmodifiableList(compiledRoutes));
+    }
+
+    public Optional<CompiledRoute> find(String requestPath) {
+        PathContainer path = PathContainer.parsePath(requestPath);
+
+        for(CompiledRoute route : routes.get()) {
+            if(route.getPathPattern().matches(path)) {
+                return Optional.of(route);
+            }
+        }
+        return Optional.empty();
     }
 
     private String  sourcePrefix(String sourcePathPrefix) {

@@ -22,6 +22,7 @@ export default function OrganizationsPage() {
   const [search, setSearch] = useState('')
   const [form, setForm] = useState<OrganizationRequest>({ name: '', slug: '' })
   const [apiError, setApiError] = useState<ParsedApiError | null>(null)
+  const [actionError, setActionError] = useState<ParsedApiError | null>(null)
 
   const { data: orgs = [], isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['organizations'],
@@ -44,12 +45,24 @@ export default function OrganizationsPage() {
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: Organization['status'] }) =>
       changeOrganizationStatus(id, { status }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organizations'] }),
+    onSuccess: () => {
+      setActionError(null)
+      queryClient.invalidateQueries({ queryKey: ['organizations'] })
+    },
+    onError: (err: any) => {
+      setActionError(parseApiError(err, 'Failed to update organization status'))
+    },
   })
 
   const deleteMutation = useMutation({
     mutationFn: deleteOrganization,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organizations'] }),
+    onSuccess: () => {
+      setActionError(null)
+      queryClient.invalidateQueries({ queryKey: ['organizations'] })
+    },
+    onError: (err: any) => {
+      setActionError(parseApiError(err, 'Failed to delete organization'))
+    },
   })
 
   const toggleStatus = (org: Organization) => {
@@ -110,11 +123,14 @@ export default function OrganizationsPage() {
           onClick={() => {
             setShowForm(true)
             setApiError(null)
+            setActionError(null)
           }}
         >
           + New organization
         </button>
       </div>
+
+      <FormErrorBanner error={actionError} className="mb-4" />
 
       {/* Table Card */}
       <div className="table-card">

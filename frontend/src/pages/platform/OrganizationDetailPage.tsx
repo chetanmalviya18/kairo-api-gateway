@@ -38,6 +38,7 @@ export default function OrganizationDetailPage() {
   } = useQuery({
     queryKey: ['organization', id],
     queryFn: () => getOrganization(id),
+    enabled: Number.isFinite(id) && id > 0,
   })
 
   useEffect(() => {
@@ -199,7 +200,9 @@ export default function OrganizationDetailPage() {
               className={
                 organization.status === 'ACTIVE'
                   ? 'status status-active'
-                  : 'status status-suspended'
+                  : organization.status === 'PENDING'
+                    ? 'status status-pending'
+                    : 'status status-suspended'
               }
             >
               {organization.status}
@@ -274,7 +277,9 @@ export default function OrganizationDetailPage() {
               onChange={(e) => {
                 setForm({ ...form, name: e.target.value })
                 if (apiError?.fieldErrors?.name) {
-                  setApiError(prev => prev ? { ...prev, fieldErrors: { ...prev.fieldErrors, name: '' } } : null)
+                  const updated = { ...apiError.fieldErrors }
+                  delete updated.name
+                  setApiError({ ...apiError, fieldErrors: updated })
                 }
               }}
               placeholder="e.g. FoodFast Corporation"
@@ -293,7 +298,9 @@ export default function OrganizationDetailPage() {
               onChange={(e) => {
                 setForm({ ...form, slug: e.target.value.toLowerCase() })
                 if (apiError?.fieldErrors?.slug) {
-                  setApiError(prev => prev ? { ...prev, fieldErrors: { ...prev.fieldErrors, slug: '' } } : null)
+                  const updated = { ...apiError.fieldErrors }
+                  delete updated.slug
+                  setApiError({ ...apiError, fieldErrors: updated })
                 }
               }}
               placeholder="e.g. foodfast"
