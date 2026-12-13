@@ -6,13 +6,13 @@ services:
       - "3306:3306"
     environment:
       MYSQL_DATABASE: kairo_db
-      MYSQL_USER: ${DB_USERNAME:-kairo}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-kairo_dev_password}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-kairo_root_password}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-kairo_root_password}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -75,10 +75,13 @@ services:
         condition: service_started
     environment:
       DB_URL: jdbc:mysql://mysql:3306/kairo_db
-      DB_USERNAME: ${DB_USERNAME:-kairo}
-      DB_PASSWORD: ${DB_PASSWORD:-kairo_dev_password}
-      JWT_SECRET: ${JWT_SECRET:-kairo-local-dev-jwt-secret-key-minimum-32-chars}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       KAIRO_KAFKA_SERVERS: kafka:29092
+      KAIRO_CONFIGURATION_TOPIC: ${KAIRO_CONFIGURATION_TOPIC:-gateway-configuration-events}
       KAIRO_ALLOW_PRIVATE_TARGETS: ${KAIRO_ALLOW_PRIVATE_TARGETS:-false}
 
   smart-gateway-service:
@@ -98,10 +101,14 @@ services:
     environment:
       KAIRO_GATEWAY_URL: http://api-management-service:8081
       KAIRO_GATEWAY_USERNAME: ${KAIRO_GATEWAY_USERNAME:-gateway_service}
-      KAIRO_GATEWAY_PASSWORD: ${KAIRO_GATEWAY_PASSWORD:-12345678}
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
+      KAIRO_GATEWAY_PASSWORD: ${KAIRO_GATEWAY_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       KAIRO_KAFKA_SERVERS: kafka:29092
+      KAIRO_CONFIGURATION_TOPIC: ${KAIRO_CONFIGURATION_TOPIC:-gateway-configuration-events}
+      KAIRO_CONFIGURATION_GROUP: ${KAIRO_CONFIGURATION_GROUP:-smart-gateway-configuration}
+      KAIRO_ACCESS_EVENTS_TOPIC: ${KAIRO_ACCESS_EVENTS_TOPIC:-gateway-access-events}
 
   analytics-service:
     profiles: ["services"]
@@ -118,7 +125,10 @@ services:
     environment:
       MONGO_URI: mongodb://mongodb:27017/kairo_analytics
       KAIRO_KAFKA_SERVERS: kafka:29092
-      JWT_SECRET: ${JWT_SECRET:-kairo-local-dev-jwt-secret-key-minimum-32-chars}
+      KAIRO_ACCESS_EVENTS_TOPIC: ${KAIRO_ACCESS_EVENTS_TOPIC:-gateway-access-events}
+      KAIRO_ACCESS_EVENTS_GROUP: ${KAIRO_ACCESS_EVENTS_GROUP:-analytics-service-consumer}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
 
   frontend:
     profiles: ["services"]
