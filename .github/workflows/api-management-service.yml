@@ -34,10 +34,10 @@ jobs:
           cache: maven
 
       - name: Run tests
-        run: ./mvnw test -Dspring.profiles.active=test
+        run: mvn test -Dspring.profiles.active=test
 
       - name: Build JAR (skip tests — already ran above)
-        run: ./mvnw package -DskipTests
+        run: mvn package -DskipTests
 
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
