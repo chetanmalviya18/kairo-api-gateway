@@ -28,7 +28,12 @@ export default function RoutesPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingRoute, setEditingRoute] = useState<ApiRoute | null>(null)
-  const [versionModalRoute, setVersionModalRoute] = useState<{ id: string; name: string } | null>(null)
+  const [versionModalRoute, setVersionModalRoute] = useState<{
+    pk: number
+    id: string
+    name: string
+    version: number
+  } | null>(null)
   const [actionError, setActionError] = useState<ParsedApiError | null>(null)
 
   const { data: organization } = useQuery({
@@ -230,7 +235,14 @@ export default function RoutesPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setVersionModalRoute({ id: route.routeId, name: route.name })}
+                          onClick={() =>
+                            setVersionModalRoute({
+                              pk: route.id,
+                              id: route.routeId,
+                              name: route.name,
+                              version: route.configurationVersion,
+                            })
+                          }
                           className="button button-quiet p-1.5 h-auto min-h-0 text-xs"
                           title="Route Version History"
                         >
@@ -283,8 +295,10 @@ export default function RoutesPage() {
         <RouteVersionsModal
           isOpen={Boolean(versionModalRoute)}
           onClose={() => setVersionModalRoute(null)}
+          routePk={versionModalRoute.pk}
           routeId={versionModalRoute.id}
           routeName={versionModalRoute.name}
+          currentVersion={versionModalRoute.version}
         />
       )}
     </section>

@@ -4,6 +4,7 @@ import in.kairo.apigateway.management.entity.ApiRoute;
 import in.kairo.apigateway.management.entity.RouteHeaderRule;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 
 @Getter
+@NoArgsConstructor
 @AllArgsConstructor
 public class RouteResponse {
     private Long id;

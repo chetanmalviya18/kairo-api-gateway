@@ -371,6 +371,86 @@ public class RouteServiceTest {
         verify(versionRepository).save(any(RouteConfigurationVersion.class));
         verify(configurationEventService).publish(eq("DELETED"), eq(10L), eq("users-route"), eq(2L));
     }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // rollback()
+    // ══════════════════════════════════════════════════════════════════════════
+    @Test
+    void rollback_success_restoresSnapshotAsNewVersion() {
+        ObjectMapper realMapper = new ObjectMapper();
+        RouteService realMapperRouteService = new RouteService(
+                tenantContext, apiRouteRepository, versionRepository,
+                realMapper, auditService, auditRecordRepository, configurationEventService
+        );
+
+        when(tenantContext.getTenantOrganization()).thenReturn(testOrg);
+
+        ApiRoute v1Route = apiRoute(1L, testOrg, "users-route", 1L);
+        v1Route.setName("Original Users API");
+        v1Route.setRequestPerMinute(50);
+        RouteHeaderRule v1Rule = new RouteHeaderRule();
+        v1Rule.setId(1L);
+        v1Rule.setApiRoute(v1Route);
+        v1Rule.setDirection("REQUEST");
+        v1Rule.setAction("ADD");
+        v1Rule.setHeaderName("X-Version");
+        v1Rule.setHeaderValue("v1");
+        v1Route.setRouteHeaderRules(List.of(v1Rule));
+
+        String snapshotJson = realMapper.writeValueAsString(RouteResponse.from(v1Route));
+
+        ApiRoute currentRoute = apiRoute(1L, testOrg, "users-route", 2L);
+        currentRoute.setName("Broken Users API");
+        currentRoute.setRequestPerMinute(999);
+
+        RouteConfigurationVersion storedV1 = new RouteConfigurationVersion();
+        storedV1.setId(10L);
+        storedV1.setOrganization(testOrg);
+        storedV1.setRouteId("users-route");
+        storedV1.setVersionNumber(1L);
+        storedV1.setChangeType("CREATED");
+        storedV1.setConfigurationSnapshot(snapshotJson);
+
+        when(apiRouteRepository.findByIdAndOrganizationId(1L, 10L)).thenReturn(Optional.of(currentRoute));
+        when(versionRepository.findByOrganizationIdAndRouteIdAndVersionNumber(10L, "users-route", 1L))
+                .thenReturn(Optional.of(storedV1));
+
+        RouteResponse restored = realMapperRouteService.rollback(1L, 1L);
+
+        assertThat(restored.getConfigurationVersion()).isEqualTo(3L);
+        assertThat(restored.getName()).isEqualTo("Original Users API");
+        assertThat(restored.getRequestsPerMinute()).isEqualTo(50);
+        assertThat(restored.getHeaderRules()).hasSize(1);
+        assertThat(restored.getHeaderRules().get(0).getHeader_name()).isEqualTo("X-Version");
+
+        verify(versionRepository).save(any(RouteConfigurationVersion.class));
+        verify(auditService).record(eq(testOrg), eq("ROLLBACK_ROUTE"), eq("API_ROUTE"), eq("users-route"), anyLong(), anyString());
+        verify(configurationEventService).publish(eq("ROLLED_BACK"), eq(10L), eq("users-route"), eq(3L));
+    }
+
+    @Test
+    void rollback_fails_whenVersionNotFound() {
+        when(tenantContext.getTenantOrganization()).thenReturn(testOrg);
+        ApiRoute existing = apiRoute(1L, testOrg, "users-route", 2L);
+        when(apiRouteRepository.findByIdAndOrganizationId(1L, 10L)).thenReturn(Optional.of(existing));
+        when(versionRepository.findByOrganizationIdAndRouteIdAndVersionNumber(10L, "users-route", 99L))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> routeService.rollback(1L, 99L))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Route version not found")
+                .extracting(e -> ((ApiException) e).getHttpStatus())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void rollback_fails_whenVersionNumberIsInvalid() {
+        assertThatThrownBy(() -> routeService.rollback(1L, 0L))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Invalid version number")
+                .extracting(e -> ((ApiException) e).getHttpStatus())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
     // ══════════════════════════════════════════════════════════════════════════
     // findAllActiveForGateway()
     // ══════════════════════════════════════════════════════════════════════════

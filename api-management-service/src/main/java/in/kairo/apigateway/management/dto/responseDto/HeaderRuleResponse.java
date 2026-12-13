@@ -3,8 +3,10 @@ package in.kairo.apigateway.management.dto.responseDto;
 import in.kairo.apigateway.management.entity.RouteHeaderRule;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Getter
+@NoArgsConstructor
 @AllArgsConstructor
 public class HeaderRuleResponse {
     private Long id;

@@ -4,6 +4,7 @@ import in.kairo.apigateway.management.dto.requestDto.HeaderRuleRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteStatusRequest;
 import in.kairo.apigateway.management.dto.responseDto.AuditRecordResponse;
+import in.kairo.apigateway.management.dto.responseDto.HeaderRuleResponse;
 import in.kairo.apigateway.management.dto.responseDto.PagedResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteVersionResponse;
@@ -179,6 +180,78 @@ public class RouteService {
 
         configurationEventService.publish("DELETED", organization.getId(), apiRoute.getRouteId(),
                 apiRoute.getConfigurationVersion());
+    }
+
+    @Transactional
+    public RouteResponse rollback(Long id, Long versionNumber) {
+        long startedAt = System.nanoTime();
+
+        if (versionNumber == null || versionNumber < 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid version number");
+        }
+
+        Organization organization = tenantContext.getTenantOrganization();
+        ApiRoute apiRoute = getTenantRoute(id, organization.getId());
+
+        RouteConfigurationVersion targetVersion = versionRepository
+                .findByOrganizationIdAndRouteIdAndVersionNumber(
+                        organization.getId(), apiRoute.getRouteId(), versionNumber)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Route version not found"));
+
+        RouteResponse snapshot;
+        try {
+            snapshot = objectMapper.readValue(targetVersion.getConfigurationSnapshot(), RouteResponse.class);
+        } catch (Exception ex) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to parse route version snapshot");
+        }
+
+        RouteRequest rollbackRequest = toRouteRequest(apiRoute.getRouteId(), snapshot);
+        validate(rollbackRequest, organization);
+
+        apiRoute.setConfigurationVersion(apiRoute.getConfigurationVersion() + 1);
+        apply(apiRoute, rollbackRequest);
+
+        saveVersion(apiRoute, "ROLLED_BACK");
+
+        auditService.record(organization, "ROLLBACK_ROUTE", "API_ROUTE",
+                apiRoute.getRouteId(), startedAt,
+                "Route rolled back to version " + versionNumber +
+                        " as version " + apiRoute.getConfigurationVersion());
+
+        configurationEventService.publish("ROLLED_BACK", organization.getId(), apiRoute.getRouteId(),
+                apiRoute.getConfigurationVersion());
+
+        return RouteResponse.from(apiRoute);
+    }
+
+    private RouteRequest toRouteRequest(String routeId, RouteResponse snapshot) {
+        RouteRequest request = new RouteRequest();
+        request.setRouteId(routeId);
+        request.setName(snapshot.getName());
+        request.setPathPattern(snapshot.getPathPattern());
+        request.setTargetBaseUrl(snapshot.getTargetBaseUrl());
+        request.setTargetPathPrefix(snapshot.getTargetPathPrefix());
+        request.setRequestsPerMinute(snapshot.getRequestsPerMinute());
+        request.setResponseTimeoutMs(snapshot.getResponseTimeoutMs());
+        request.setIdempotencyEnabled(snapshot.isIdempotencyEnabled());
+        request.setActive(snapshot.isActive());
+        request.setAllowedMethods(snapshot.getAllowedMethods() != null
+                ? new HashSet<>(snapshot.getAllowedMethods())
+                : new HashSet<>());
+
+        List<HeaderRuleRequest> rules = new ArrayList<>();
+        if (snapshot.getHeaderRules() != null) {
+            for (HeaderRuleResponse hr : snapshot.getHeaderRules()) {
+                HeaderRuleRequest ruleReq = new HeaderRuleRequest();
+                ruleReq.setDirection(hr.getDirection());
+                ruleReq.setAction(hr.getAction());
+                ruleReq.setHeaderName(hr.getHeader_name());
+                ruleReq.setHeaderValue(hr.getHeader_value());
+                rules.add(ruleReq);
+            }
+        }
+        request.setHeaderRules(rules);
+        return request;
     }
 
     private ApiRoute getTenantRoute(Long id, Long organizationId) {

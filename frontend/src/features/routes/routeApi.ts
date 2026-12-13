@@ -120,6 +120,11 @@ export const deleteRoute = async (id: number): Promise<void> => {
   await apiClient.delete(`/api/tenant/routes/${id}`)
 }
 
+export const rollbackRoute = async (id: number, versionNumber: number): Promise<ApiRoute> => {
+  const res = await apiClient.post<ApiRoute>(`/api/tenant/routes/${id}/rollback/${versionNumber}`)
+  return res.data
+}
+
 export const getRouteVersions = async (routeId: string): Promise<RouteVersionResponse[]> => {
   const res = await apiClient.get<RouteVersionResponse[]>(`/api/tenant/route-versions/${routeId}`)
   return res.data

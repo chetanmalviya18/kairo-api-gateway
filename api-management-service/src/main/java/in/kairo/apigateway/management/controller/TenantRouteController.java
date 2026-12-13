@@ -57,6 +57,12 @@ public class TenantRouteController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/routes/{id}/rollback/{versionNumber}")
+    public ResponseEntity<RouteResponse> rollback(@PathVariable Long id,
+                                                  @PathVariable Long versionNumber) {
+        return ResponseEntity.ok(routeService.rollback(id, versionNumber));
+    }
+
     @GetMapping("/route-versions/{routeId}")
     public ResponseEntity<List<RouteVersionResponse>> getVersions(@PathVariable String routeId) {
         return ResponseEntity.ok(routeService.getVersions(routeId));
