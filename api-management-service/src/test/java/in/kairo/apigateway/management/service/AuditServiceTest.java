@@ -53,7 +53,7 @@ public class AuditServiceTest {
         );
         when(httpServletRequest.getHeader("X-Correlation-ID")).thenReturn("corr-12345");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(httpServletRequest));
-        long startedAt = System.nanoTime();
+        long startedAt = System.nanoTime() - 25_000_000L;
         // When
         auditService.record(testOrg, "CREATE_ROUTE", "API_ROUTE", "route-1", startedAt,
                 "Route created");
@@ -70,7 +70,7 @@ public class AuditServiceTest {
         assertThat(saved.getResult()).isEqualTo("SUCCESS");
         assertThat(saved.getDetails()).isEqualTo("Route created");
         assertThat(saved.getCreatedAt()).isNotNull();
-        assertThat(saved.getDurationMs()).isNotNull();
+        assertThat(saved.getDurationMs()).isBetween(25L, 5_000L);
     }
 
     @Test

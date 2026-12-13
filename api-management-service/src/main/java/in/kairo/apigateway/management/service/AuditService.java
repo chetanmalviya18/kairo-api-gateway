@@ -34,7 +34,8 @@ public class AuditService {
         record.setResourceType(resourceType);
         record.setResourceId(resourceId);
         record.setCorrelationId(getCorrelationId());
-        record.setDurationMs(System.nanoTime() - (startedAt / 1000000));
+        long durationMs = startedAt == null ? 0L : Math.max(0L, (System.nanoTime() - startedAt) / 1_000_000L);
+        record.setDurationMs(durationMs);
         record.setResult("SUCCESS");
         record.setDetails(details);
         record.setCreatedAt(LocalDateTime.now());
