@@ -33,6 +33,7 @@ public class ApiRoute {
     private Integer requestPerMinute;
     private Integer responseTimeoutMs;
     private boolean idempotencyEnabled;
+    private boolean authRequired;
     private boolean active;
     private Long configurationVersion;
     private LocalDateTime createdAt;
@@ -42,6 +43,11 @@ public class ApiRoute {
     @CollectionTable(name = "route_allowed_methods", joinColumns = @JoinColumn(name = "route_pk"))
     @Column(name = "http_method")
     private Set<String> allowedMethods = new HashSet<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "route_allowed_roles", joinColumns = @JoinColumn(name = "route_pk"))
+    @Column(name = "role_name")
+    private Set<String> allowedRoles = new HashSet<>();
 
     @OneToMany(mappedBy = "apiRoute", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RouteHeaderRule> routeHeaderRules = new ArrayList<RouteHeaderRule>();

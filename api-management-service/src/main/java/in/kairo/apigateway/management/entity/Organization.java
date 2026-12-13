@@ -23,6 +23,14 @@ public class Organization {
     @Enumerated(EnumType.STRING)
     private OrganizationStatus status;
 
+    private String jwksUrl;
+    private String jwtIssuer;
+
+    @Column(columnDefinition = "TEXT")
+    private String jwtPublicKey;
+
+    private String jwtSecret;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime deletedAt;
