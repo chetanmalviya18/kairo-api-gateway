@@ -66,4 +66,42 @@ class GatewayConfigurationLoaderTest {
 
         verify(routeRegistry, never()).replaceAll(any());
     }
+
+    @Test
+    void run_retriesAndSucceeds_whenManagementApiRecoversDuringStartup() {
+        GatewayConfigurationLoader retryingLoader =
+                new GatewayConfigurationLoader(managementApiClient, routeRegistry, 3, 0L);
+        List<GatewayRoute> routes = List.of(activeRoute("route-1", "/kairo/users/**"));
+        when(managementApiClient.fetchActiveRoutes())
+                .thenThrow(new RuntimeException("Booting"))
+                .thenThrow(new RuntimeException("Still booting"))
+                .thenReturn(routes);
+
+        retryingLoader.run(new DefaultApplicationArguments());
+
+        verify(managementApiClient, times(3)).fetchActiveRoutes();
+        verify(routeRegistry).replaceAll(routes);
+    }
+
+    @Test
+    void run_doesNotThrow_whenAllStartupAttemptsFail() {
+        GatewayConfigurationLoader retryingLoader =
+                new GatewayConfigurationLoader(managementApiClient, routeRegistry, 3, 0L);
+        when(managementApiClient.fetchActiveRoutes()).thenThrow(new RuntimeException("Connection refused"));
+
+        retryingLoader.run(new DefaultApplicationArguments());
+
+        verify(managementApiClient, times(3)).fetchActiveRoutes();
+        verify(routeRegistry, never()).replaceAll(any());
+    }
+
+    @Test
+    void scheduledRefresh_swallowsTransientError_withoutUpdatingRegistry() {
+        when(managementApiClient.fetchActiveRoutes()).thenThrow(new RuntimeException("Temporary outage"));
+
+        loader.scheduledRefresh();
+
+        verify(managementApiClient).fetchActiveRoutes();
+        verify(routeRegistry, never()).replaceAll(any());
+    }
 }
