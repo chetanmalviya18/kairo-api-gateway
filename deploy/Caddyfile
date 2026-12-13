@@ -1,0 +1,11 @@
+{$MGMT_DOMAIN} {
+    reverse_proxy api-management-service:8081
+}
+
+{$ANALYTICS_DOMAIN} {
+    reverse_proxy analytics-service:8082
+}
+
+{$GATEWAY_DOMAIN} {
+    reverse_proxy smart-gateway-service:8080
+}

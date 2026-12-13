@@ -1,0 +1,156 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: kairo-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: kairo_db
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:8
+    container_name: kairo-mongodb
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    container_name: kairo-redis
+    restart: unless-stopped
+    command: >
+      sh -c 'if [ -n "$REDIS_PASSWORD" ]; then exec redis-server --requirepass "$REDIS_PASSWORD"; else exec redis-server; fi'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$REDIS_PASSWORD\" ]; then redis-cli -a \"$REDIS_PASSWORD\" ping; else redis-cli ping; fi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:4.4.0
+    container_name: kairo-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+
+  api-management-service:
+    build:
+      context: ./api-management-service
+    container_name: kairo-api-management-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
+      DB_URL: jdbc:mysql://mysql:3306/kairo_db
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      KAIRO_KAFKA_SERVERS: kafka:29092
+      KAIRO_CONFIGURATION_TOPIC: ${KAIRO_CONFIGURATION_TOPIC:-gateway-configuration-events}
+      KAIRO_ALLOW_PRIVATE_TARGETS: ${KAIRO_ALLOW_PRIVATE_TARGETS:-false}
+
+  smart-gateway-service:
+    build:
+      context: ./smart-gateway-service
+    container_name: kairo-smart-gateway-service
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      api-management-service:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      KAIRO_GATEWAY_URL: http://api-management-service:8081
+      KAIRO_GATEWAY_USERNAME: ${KAIRO_GATEWAY_USERNAME:-gateway_service}
+      KAIRO_GATEWAY_PASSWORD: ${KAIRO_GATEWAY_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      KAIRO_KAFKA_SERVERS: kafka:29092
+      KAIRO_CONFIGURATION_TOPIC: ${KAIRO_CONFIGURATION_TOPIC:-gateway-configuration-events}
+      KAIRO_CONFIGURATION_GROUP: ${KAIRO_CONFIGURATION_GROUP:-smart-gateway-configuration}
+      KAIRO_ACCESS_EVENTS_TOPIC: ${KAIRO_ACCESS_EVENTS_TOPIC:-gateway-access-events}
+
+  analytics-service:
+    build:
+      context: ./analytics-service
+    container_name: kairo-analytics-service
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
+      MONGO_URI: mongodb://mongodb:27017/kairo_analytics
+      KAIRO_KAFKA_SERVERS: kafka:29092
+      KAIRO_ACCESS_EVENTS_TOPIC: ${KAIRO_ACCESS_EVENTS_TOPIC:-gateway-access-events}
+      KAIRO_ACCESS_EVENTS_GROUP: ${KAIRO_ACCESS_EVENTS_GROUP:-analytics-service-consumer}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: kairo-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - api-management-service
+      - smart-gateway-service
+      - analytics-service
+    environment:
+      MGMT_DOMAIN: ${MGMT_DOMAIN}
+      ANALYTICS_DOMAIN: ${ANALYTICS_DOMAIN}
+      GATEWAY_DOMAIN: ${GATEWAY_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  mysql_data:
+  mongo_data:
+  caddy_data:
+  caddy_config:
