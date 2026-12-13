@@ -188,6 +188,7 @@ public class GatewayTransformService {
         if (upstreamHeaders != null) {
             upstreamHeaders.forEach((name, values) -> {
                 if (StringUtils.hasText(name)
+                        && !name.startsWith(":")
                         && !isHopByHop(name, connectionListedHeaders)
                         && values != null) {
                     response.put(name, List.copyOf(values));
@@ -229,7 +230,8 @@ public class GatewayTransformService {
 
     private boolean shouldStripInboundHeader(String name, Set<String> connectionListedHeaders) {
         String lower = name.toLowerCase(Locale.ROOT);
-        return isHopByHop(lower, connectionListedHeaders)
+        return lower.startsWith(":")
+                || isHopByHop(lower, connectionListedHeaders)
                 || lower.startsWith("x-authenticated-")
                 || lower.startsWith("x-tenant-")
                 || lower.equals("x-correlation-id");

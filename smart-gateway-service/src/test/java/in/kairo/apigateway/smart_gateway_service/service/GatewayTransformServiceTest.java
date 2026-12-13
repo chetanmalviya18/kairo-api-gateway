@@ -144,6 +144,7 @@ class GatewayTransformServiceTest {
                 )
         );
         HttpHeaders upstreamHeaders = new HttpHeaders();
+        upstreamHeaders.set(":status", "200");
         upstreamHeaders.set("Content-Type", "application/json");
         upstreamHeaders.set("X-Internal-Backend", "secret-pod-7");
         upstreamHeaders.set("Transfer-Encoding", "chunked");
@@ -154,6 +155,7 @@ class GatewayTransformServiceTest {
 
         HttpHeaders result = transformService.buildResponseHeaders(route, upstreamHeaders, policyHeaders, "corr-123");
 
+        assertThat(result.containsHeader(":status")).isFalse();
         assertThat(result.getFirst("Content-Type")).isEqualTo("application/json");
         assertThat(result.getFirst("X-Served-By")).isEqualTo("kairo-gateway");
         assertThat(result.containsHeader("X-Internal-Backend")).isFalse();

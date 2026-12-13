@@ -77,7 +77,11 @@ public class GatewayProxyService {
 
             return requestSpec.exchange((req, res) -> {
                 HttpHeaders responseHeaders = new HttpHeaders();
-                responseHeaders.putAll(res.getHeaders());
+                res.getHeaders().forEach((name, values) -> {
+                    if (name != null && !name.startsWith(":") && values != null) {
+                        responseHeaders.put(name, values);
+                    }
+                });
                 byte[] body = readBoundedBody(res.getBody());
                 return ResponseEntity.status(res.getStatusCode())
                         .headers(responseHeaders)
