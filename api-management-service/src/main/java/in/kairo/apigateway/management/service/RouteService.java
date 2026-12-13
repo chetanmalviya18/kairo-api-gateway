@@ -189,17 +189,20 @@ public class RouteService {
 
         if (apiRoute.getRouteHeaderRules() == null) {
             apiRoute.setRouteHeaderRules(new ArrayList<>());
+        } else {
+            apiRoute.getRouteHeaderRules().clear();
         }
 
-        if(routeRequest.getHeaderRules() != null) {
-            for(HeaderRuleRequest ruleRequest : routeRequest.getHeaderRules()) {
+        if (routeRequest.getHeaderRules() != null) {
+            for (HeaderRuleRequest ruleRequest : routeRequest.getHeaderRules()) {
                 RouteHeaderRule routeHeaderRule = new RouteHeaderRule();
+                String action = ruleRequest.getAction().toUpperCase(Locale.ENGLISH);
 
                 routeHeaderRule.setApiRoute(apiRoute);
                 routeHeaderRule.setDirection(ruleRequest.getDirection().toUpperCase(Locale.ENGLISH));
-                routeHeaderRule.setAction(ruleRequest.getAction());
-                routeHeaderRule.setHeaderName(ruleRequest.getHeaderName());
-                routeHeaderRule.setHeaderValue(ruleRequest.getHeaderValue());
+                routeHeaderRule.setAction(action);
+                routeHeaderRule.setHeaderName(ruleRequest.getHeaderName().trim());
+                routeHeaderRule.setHeaderValue("REMOVE".equals(action) ? null : ruleRequest.getHeaderValue());
                 routeHeaderRule.setCreatedAt(LocalDateTime.now());
                 routeHeaderRule.setUpdatedAt(LocalDateTime.now());
 

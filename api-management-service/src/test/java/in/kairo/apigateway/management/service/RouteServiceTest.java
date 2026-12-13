@@ -235,6 +235,40 @@ public class RouteServiceTest {
         verify(versionRepository).save(any(RouteConfigurationVersion.class));
         verify(configurationEventService).publish(eq("UPDATED"), eq(10L), eq("users-route"), eq(2L));
     }
+
+    @Test
+    void update_replacesExistingHeaderRules_withoutDuplicates() {
+        when(tenantContext.getTenantOrganization()).thenReturn(testOrg);
+        ApiRoute existing = apiRoute(1L, testOrg, "users-route", 1L);
+
+        RouteHeaderRule oldRule = new RouteHeaderRule();
+        oldRule.setId(50L);
+        oldRule.setApiRoute(existing);
+        oldRule.setDirection("REQUEST");
+        oldRule.setAction("ADD");
+        oldRule.setHeaderName("X-Old-Header");
+        oldRule.setHeaderValue("old-value");
+        existing.getRouteHeaderRules().add(oldRule);
+
+        when(apiRouteRepository.findByIdAndOrganizationId(1L, 10L)).thenReturn(Optional.of(existing));
+
+        HeaderRuleRequest newRule = new HeaderRuleRequest();
+        newRule.setDirection("response");
+        newRule.setAction("add");
+        newRule.setHeaderName("X-New-Header");
+        newRule.setHeaderValue("new-value");
+
+        RouteRequest updateRequest = validRouteRequest("kairo", "users-route");
+        updateRequest.setHeaderRules(List.of(newRule));
+
+        RouteResponse response = routeService.update(1L, updateRequest);
+
+        assertThat(response.getHeaderRules()).hasSize(1);
+        assertThat(response.getHeaderRules().get(0).getDirection()).isEqualTo("RESPONSE");
+        assertThat(response.getHeaderRules().get(0).getAction()).isEqualTo("ADD");
+        assertThat(response.getHeaderRules().get(0).getHeader_name()).isEqualTo("X-New-Header");
+        assertThat(response.getHeaderRules().get(0).getHeader_value()).isEqualTo("new-value");
+    }
     @Test
     void update_fails_whenRouteIdDoesNotMatch() {
         when(tenantContext.getTenantOrganization()).thenReturn(testOrg);
