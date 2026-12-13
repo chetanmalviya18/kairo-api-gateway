@@ -77,4 +77,28 @@ public class TestDataFactory {
         return gatewayRoute(1L, 10L, routeId, pathPattern, Set.of("GET", "POST"), 100,
                 true, allowedRoles, jwtConfig);
     }
+
+    public static GatewayRoute idempotentRoute(String routeId, String pathPattern, boolean idempotencyEnabled) {
+        return new GatewayRoute(
+                1L,
+                10L,
+                routeId,
+                "Test Route " + routeId,
+                pathPattern,
+                "https://example.com",
+                "/api/v1",
+                100,
+                5000,
+                idempotencyEnabled,
+                false,
+                true,
+                1L,
+                Set.of("GET", "POST"),
+                Collections.emptySet(),
+                Collections.emptyList(),
+                null,
+                LocalDateTime.now(),
+                LocalDateTime.now()
+        );
+    }
 }
