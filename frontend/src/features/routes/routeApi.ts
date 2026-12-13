@@ -25,12 +25,14 @@ export interface ApiRoute {
   pathPattern: string
   targetBaseUrl: string
   targetPathPrefix: string
-  allowedMethods: string[]
   requestsPerMinute: number
   responseTimeoutMs: number
   idempotencyEnabled: boolean
+  authRequired: boolean
   active: boolean
   configurationVersion: number
+  allowedMethods: string[]
+  allowedRoles: string[]
   headerRules: HeaderRule[]
   createdAt: string
   updatedAt: string
@@ -43,9 +45,11 @@ export interface RouteRequest {
   targetBaseUrl: string
   targetPathPrefix: string
   allowedMethods: string[]
+  allowedRoles: string[]
   requestsPerMinute: number
   responseTimeoutMs: number
   idempotencyEnabled: boolean
+  authRequired: boolean
   active: boolean
   headerRules: HeaderRuleRequest[]
 }

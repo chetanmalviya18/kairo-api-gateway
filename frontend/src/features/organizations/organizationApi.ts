@@ -5,6 +5,10 @@ export interface Organization {
   name: string
   slug: string
   status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'DELETED'
+  jwksUrl?: string | null
+  jwtIssuer?: string | null
+  jwtPublicKey?: string | null
+  jwtSecretConfigured?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -12,6 +16,11 @@ export interface Organization {
 export interface OrganizationRequest {
   name: string
   slug: string
+  jwksUrl?: string
+  jwtIssuer?: string
+  jwtPublicKey?: string
+  jwtSecret?: string
+  clearJwtSecret?: boolean
 }
 
 export interface OrganizationStatusRequest {
@@ -37,6 +46,11 @@ export interface TenantAdminStatusRequest {
 
 export interface TenantOrganizationRequest {
   name: string
+  jwksUrl?: string
+  jwtIssuer?: string
+  jwtPublicKey?: string
+  jwtSecret?: string
+  clearJwtSecret?: boolean
 }
 
 // ── Platform: Organizations ──────────────────────────────────────────────────

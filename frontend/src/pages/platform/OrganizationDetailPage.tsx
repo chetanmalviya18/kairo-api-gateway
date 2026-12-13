@@ -26,7 +26,15 @@ export default function OrganizationDetailPage() {
   const queryClient = useQueryClient()
   const id = Number(orgId)
 
-  const [form, setForm] = useState<OrganizationRequest>({ name: '', slug: '' })
+  const [form, setForm] = useState<OrganizationRequest>({
+    name: '',
+    slug: '',
+    jwksUrl: '',
+    jwtIssuer: '',
+    jwtPublicKey: '',
+    jwtSecret: '',
+    clearJwtSecret: false,
+  })
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [apiError, setApiError] = useState<ParsedApiError | null>(null)
 
@@ -43,7 +51,15 @@ export default function OrganizationDetailPage() {
 
   useEffect(() => {
     if (organization) {
-      setForm({ name: organization.name, slug: organization.slug })
+      setForm({
+        name: organization.name,
+        slug: organization.slug,
+        jwksUrl: organization.jwksUrl ?? '',
+        jwtIssuer: organization.jwtIssuer ?? '',
+        jwtPublicKey: organization.jwtPublicKey ?? '',
+        jwtSecret: '',
+        clearJwtSecret: false,
+      })
     }
   }, [organization])
 
@@ -52,6 +68,7 @@ export default function OrganizationDetailPage() {
     onSuccess: (updated) => {
       queryClient.setQueryData(['organization', id], updated)
       queryClient.invalidateQueries({ queryKey: ['organizations'] })
+      setForm((prev) => ({ ...prev, jwtSecret: '', clearJwtSecret: false }))
       setSuccessMessage('Organization updated successfully.')
       setApiError(null)
     },
@@ -102,7 +119,15 @@ export default function OrganizationDetailPage() {
       return
     }
 
-    updateMutation.mutate(form)
+    updateMutation.mutate({
+      name: form.name,
+      slug: form.slug,
+      jwksUrl: form.jwksUrl?.trim() || undefined,
+      jwtIssuer: form.jwtIssuer?.trim() || undefined,
+      jwtPublicKey: form.jwtPublicKey?.trim() || undefined,
+      jwtSecret: form.jwtSecret?.trim() ? form.jwtSecret.trim() : undefined,
+      clearJwtSecret: Boolean(form.clearJwtSecret),
+    })
   }
 
   const handleDelete = () => {
@@ -311,6 +336,58 @@ export default function OrganizationDetailPage() {
               <span className="field-error-msg">{apiError.fieldErrors.slug}</span>
             )}
           </label>
+
+          <label className="field">
+            <span className="text-[#f7f4e8]">Customer JWKS URL (Optional)</span>
+            <input
+              value={form.jwksUrl ?? ''}
+              onChange={(e) => setForm((prev) => ({ ...prev, jwksUrl: e.target.value }))}
+              placeholder="https://auth.example.com/.well-known/jwks.json"
+              className="bg-white text-ink font-mono text-xs"
+            />
+          </label>
+
+          <label className="field">
+            <span className="text-[#f7f4e8]">JWT Issuer (Optional)</span>
+            <input
+              value={form.jwtIssuer ?? ''}
+              onChange={(e) => setForm((prev) => ({ ...prev, jwtIssuer: e.target.value }))}
+              placeholder="https://auth.example.com"
+              className="bg-white text-ink font-mono text-xs"
+            />
+          </label>
+
+          <label className="field">
+            <span className="text-[#f7f4e8]">
+              HMAC JWT Secret{organization.jwtSecretConfigured ? ' — Configured' : ''}
+            </span>
+            <input
+              type="password"
+              value={form.jwtSecret ?? ''}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, jwtSecret: e.target.value, clearJwtSecret: false }))
+              }
+              placeholder={
+                organization.jwtSecretConfigured
+                  ? 'Leave blank to keep existing secret'
+                  : 'Optional HS256 shared secret (min 32 chars)'
+              }
+              className="bg-white text-ink font-mono text-xs"
+            />
+          </label>
+
+          {organization.jwtSecretConfigured && (
+            <label className="flex items-center gap-2 text-xs text-[#f7f4e8]/80 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(form.clearJwtSecret)}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, clearJwtSecret: e.target.checked, jwtSecret: '' }))
+                }
+              />
+              <span>Clear stored HMAC secret</span>
+            </label>
+          )}
 
           <button
             type="submit"

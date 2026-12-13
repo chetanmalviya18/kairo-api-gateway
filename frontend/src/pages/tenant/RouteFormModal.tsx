@@ -44,8 +44,10 @@ export default function RouteFormModal({
   const [requestsPerMinute, setRequestsPerMinute] = useState<number>(60)
   const [responseTimeoutMs, setResponseTimeoutMs] = useState<number>(5000)
   const [idempotencyEnabled, setIdempotencyEnabled] = useState(false)
+  const [authRequired, setAuthRequired] = useState(false)
   const [active, setActive] = useState(true)
   const [allowedMethods, setAllowedMethods] = useState<string[]>(['GET'])
+  const [allowedRolesText, setAllowedRolesText] = useState('')
   const [headerRules, setHeaderRules] = useState<HeaderRuleRequest[]>([])
   const [apiError, setApiError] = useState<ParsedApiError | null>(null)
 
@@ -59,8 +61,10 @@ export default function RouteFormModal({
       setRequestsPerMinute(activeRoute.requestsPerMinute)
       setResponseTimeoutMs(activeRoute.responseTimeoutMs)
       setIdempotencyEnabled(activeRoute.idempotencyEnabled)
+      setAuthRequired(Boolean(activeRoute.authRequired))
       setActive(activeRoute.active)
       setAllowedMethods(activeRoute.allowedMethods || ['GET'])
+      setAllowedRolesText((activeRoute.allowedRoles || []).join(', '))
       setHeaderRules(
         activeRoute.headerRules?.map((r) => ({
           direction: r.direction,
@@ -79,8 +83,10 @@ export default function RouteFormModal({
       setRequestsPerMinute(60)
       setResponseTimeoutMs(5000)
       setIdempotencyEnabled(false)
+      setAuthRequired(false)
       setActive(true)
       setAllowedMethods(['GET'])
+      setAllowedRolesText('')
       setHeaderRules([])
     }
     setApiError(null)
@@ -216,6 +222,17 @@ export default function RouteFormModal({
       headerValue: rule.action === 'ADD' ? rule.headerValue : undefined,
     }))
 
+    const parsedAllowedRoles = authRequired
+      ? Array.from(
+          new Set(
+            allowedRolesText
+              .split(',')
+              .map((r) => r.trim().toUpperCase())
+              .filter(Boolean)
+          )
+        )
+      : []
+
     const payload: RouteRequest = {
       routeId,
       name,
@@ -225,8 +242,10 @@ export default function RouteFormModal({
       requestsPerMinute,
       responseTimeoutMs,
       idempotencyEnabled,
+      authRequired,
       active,
       allowedMethods,
+      allowedRoles: parsedAllowedRoles,
       headerRules: sanitizedRules,
     }
 
@@ -505,7 +524,32 @@ export default function RouteFormModal({
               />
               <span>Idempotency Enabled</span>
             </label>
+
+            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={authRequired}
+                onChange={(e) => setAuthRequired(e.target.checked)}
+                className="rounded border-kairo-cream-border text-kairo-green focus:ring-kairo-green"
+              />
+              <span>Require Customer JWT</span>
+            </label>
           </div>
+
+          {authRequired && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Allowed Roles (Optional, comma-separated)
+              </label>
+              <input
+                type="text"
+                value={allowedRolesText}
+                onChange={(e) => setAllowedRolesText(e.target.value)}
+                placeholder="e.g. CUSTOMER, ADMIN (leave blank to allow any valid tenant JWT)"
+                className="w-full border border-kairo-cream-border rounded-lg px-3 py-2 text-sm font-mono bg-kairo-cream/30 focus:bg-white focus:outline-none focus:ring-2 focus:ring-kairo-green"
+              />
+            </div>
+          )}
 
           {/* Header Rules Section */}
           <div className="pt-3 border-t border-kairo-cream-border">

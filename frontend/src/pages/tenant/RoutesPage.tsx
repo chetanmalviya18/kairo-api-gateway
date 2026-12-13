@@ -200,6 +200,11 @@ export default function RoutesPage() {
                             idempotent
                           </span>
                         )}
+                        {route.authRequired && (
+                          <span className="font-mono text-[10px] bg-paper px-1.5 py-0.5 rounded border border-line text-ink font-medium">
+                            JWT{route.allowedRoles?.length ? `: ${route.allowedRoles.join(', ')}` : ''}
+                          </span>
+                        )}
                       </div>
                     </td>
 
