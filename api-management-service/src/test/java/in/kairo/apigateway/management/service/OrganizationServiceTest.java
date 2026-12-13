@@ -447,4 +447,70 @@ public class OrganizationServiceTest {
                 .extracting(e -> ((ApiException) e).getHttpStatus())
                 .isEqualTo(HttpStatus.CONFLICT);
     }
+
+    @Test
+    void updateTenantOrganization_updatesJwtConfig_preservesAndMasksSecret() throws Exception {
+        java.security.KeyPairGenerator kpg = java.security.KeyPairGenerator.getInstance("RSA");
+        kpg.initialize(2048);
+        String base64Pub = java.util.Base64.getEncoder().encodeToString(kpg.generateKeyPair().getPublic().getEncoded());
+
+        Organization o = org(1L, "Kairo", "kairo", OrganizationStatus.ACTIVE);
+        when(tenantContext.getTenantOrganization()).thenReturn(o);
+
+        TenantOrganizationRequest req = new TenantOrganizationRequest();
+        req.setName("Kairo");
+        req.setJwksUrl("https://auth.kairo.in/.well-known/jwks.json");
+        req.setJwtIssuer("https://auth.kairo.in");
+        req.setJwtPublicKey(base64Pub);
+        req.setJwtSecret("01234567890123456789012345678901");
+
+        OrganizationResponse res = organizationService.updateTenantOrganization(req);
+
+        assertThat(res.getJwksUrl()).isEqualTo("https://auth.kairo.in/.well-known/jwks.json");
+        assertThat(res.getJwtIssuer()).isEqualTo("https://auth.kairo.in");
+        assertThat(res.getJwtPublicKey()).isEqualTo(base64Pub);
+        assertThat(res.isJwtSecretConfigured()).isTrue();
+        verify(configurationEventService).publish("ORGANIZATION_UPDATED", 1L, null, null);
+
+        // Second update without jwtSecret preserves existing secret
+        TenantOrganizationRequest preserveReq = new TenantOrganizationRequest();
+        preserveReq.setName("Kairo");
+        preserveReq.setJwksUrl("https://auth.kairo.in/.well-known/jwks.json");
+        OrganizationResponse preserved = organizationService.updateTenantOrganization(preserveReq);
+        assertThat(preserved.isJwtSecretConfigured()).isTrue();
+
+        // Clear secret explicitly
+        TenantOrganizationRequest clearReq = new TenantOrganizationRequest();
+        clearReq.setName("Kairo");
+        clearReq.setClearJwtSecret(true);
+        OrganizationResponse cleared = organizationService.updateTenantOrganization(clearReq);
+        assertThat(cleared.isJwtSecretConfigured()).isFalse();
+    }
+
+    @Test
+    void updateTenantOrganization_fails_whenJwksUrlOrKeyOrSecretInvalid() {
+        Organization o = org(1L, "Kairo", "kairo", OrganizationStatus.ACTIVE);
+        when(tenantContext.getTenantOrganization()).thenReturn(o);
+
+        TenantOrganizationRequest badJwks = new TenantOrganizationRequest();
+        badJwks.setName("Kairo");
+        badJwks.setJwksUrl("ftp://invalid");
+        assertThatThrownBy(() -> organizationService.updateTenantOrganization(badJwks))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("jwksUrl must be a valid HTTP or HTTPS URL");
+
+        TenantOrganizationRequest badKey = new TenantOrganizationRequest();
+        badKey.setName("Kairo");
+        badKey.setJwtPublicKey("not-a-valid-key");
+        assertThatThrownBy(() -> organizationService.updateTenantOrganization(badKey))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("jwtPublicKey must be a valid X.509 RSA public key (PEM or Base64)");
+
+        TenantOrganizationRequest shortSecret = new TenantOrganizationRequest();
+        shortSecret.setName("Kairo");
+        shortSecret.setJwtSecret("too-short");
+        assertThatThrownBy(() -> organizationService.updateTenantOrganization(shortSecret))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("jwtSecret must be at least 32 characters for HS256");
+    }
 }

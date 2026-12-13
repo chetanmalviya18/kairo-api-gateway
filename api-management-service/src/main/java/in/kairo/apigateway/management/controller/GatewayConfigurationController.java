@@ -1,6 +1,6 @@
 package in.kairo.apigateway.management.controller;
 
-import in.kairo.apigateway.management.dto.responseDto.RouteResponse;
+import in.kairo.apigateway.management.dto.responseDto.GatewayRouteConfigResponse;
 import in.kairo.apigateway.management.service.RouteService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +20,7 @@ public class GatewayConfigurationController {
     }
 
     @GetMapping
-    public ResponseEntity<List<RouteResponse>> getActiveRoutes() {
+    public ResponseEntity<List<GatewayRouteConfigResponse>> getActiveRoutes() {
         return ResponseEntity.ok(routeService.findAllActiveForGateway());
     }
 }

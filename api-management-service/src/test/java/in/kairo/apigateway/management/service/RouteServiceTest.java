@@ -4,6 +4,7 @@ import in.kairo.apigateway.management.dto.requestDto.HeaderRuleRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteStatusRequest;
 import in.kairo.apigateway.management.dto.responseDto.AuditRecordResponse;
+import in.kairo.apigateway.management.dto.responseDto.GatewayRouteConfigResponse;
 import in.kairo.apigateway.management.dto.responseDto.PagedResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteVersionResponse;
@@ -455,13 +456,60 @@ public class RouteServiceTest {
     // findAllActiveForGateway()
     // ══════════════════════════════════════════════════════════════════════════
     @Test
+    void create_fails_whenAuthRequiredWithoutOrgJwtConfig() {
+        RouteRequest request = validRouteRequest("kairo", "protected-route");
+        request.setAuthRequired(true);
+        request.setAllowedRoles(Set.of("customer"));
+        when(tenantContext.getTenantOrganization()).thenReturn(testOrg);
+
+        assertThatThrownBy(() -> routeService.create(request))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Organization must configure jwksUrl, jwtPublicKey, or jwtSecret before enabling authRequired")
+                .extracting(e -> ((ApiException) e).getHttpStatus())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void create_success_withAuthRequiredAndNormalizedRoles() {
+        testOrg.setJwksUrl("https://auth.kairo.in/.well-known/jwks.json");
+        RouteRequest request = validRouteRequest("kairo", "protected-route");
+        request.setAuthRequired(true);
+        request.setAllowedRoles(Set.of(" customer ", "admin"));
+
+        when(tenantContext.getTenantOrganization()).thenReturn(testOrg);
+        when(apiRouteRepository.existsByOrganizationIdAndRouteId(10L, "protected-route")).thenReturn(false);
+        when(apiRouteRepository.save(any())).thenAnswer(inv -> {
+            ApiRoute route = inv.getArgument(0);
+            route.setId(105L);
+            return route;
+        });
+
+        RouteResponse response = routeService.create(request);
+        assertThat(response.isAuthRequired()).isTrue();
+        assertThat(response.getAllowedRoles()).containsExactlyInAnyOrder("CUSTOMER", "ADMIN");
+    }
+
+    @Test
     void findAllActiveForGateway_returnsActiveRoutesForActiveOrgs() {
+        testOrg.setJwksUrl("https://auth.kairo.in/.well-known/jwks.json");
+        testOrg.setJwtIssuer("https://auth.kairo.in");
+        testOrg.setJwtSecret("01234567890123456789012345678901");
+
         ApiRoute activeRoute = apiRoute(1L, testOrg, "active-route", 1L);
+        activeRoute.setAuthRequired(true);
+        activeRoute.setAllowedRoles(Set.of("CUSTOMER"));
         when(apiRouteRepository.findAllByActiveTrueAndOrganizationStatus(OrganizationStatus.ACTIVE))
                 .thenReturn(List.of(activeRoute));
-        List<RouteResponse> responses = routeService.findAllActiveForGateway();
+
+        List<GatewayRouteConfigResponse> responses = routeService.findAllActiveForGateway();
         assertThat(responses).hasSize(1);
         assertThat(responses.get(0).getRouteId()).isEqualTo("active-route");
+        assertThat(responses.get(0).isAuthRequired()).isTrue();
+        assertThat(responses.get(0).getAllowedRoles()).containsExactly("CUSTOMER");
+        assertThat(responses.get(0).getJwtConfig()).isNotNull();
+        assertThat(responses.get(0).getJwtConfig().getJwksUrl()).isEqualTo("https://auth.kairo.in/.well-known/jwks.json");
+        assertThat(responses.get(0).getJwtConfig().getJwtIssuer()).isEqualTo("https://auth.kairo.in");
+        assertThat(responses.get(0).getJwtConfig().getJwtSecret()).isEqualTo("01234567890123456789012345678901");
     }
     // ══════════════════════════════════════════════════════════════════════════
     // getVersions() & getAuditRecords()

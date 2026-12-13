@@ -17,8 +17,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
+import java.security.KeyFactory;
+import java.security.spec.X509EncodedKeySpec;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 
 @Service
@@ -55,6 +59,14 @@ public class OrganizationService {
         organization.setName(organizationRequest.getName());
         organization.setSlug(organizationRequest.getSlug());
         organization.setStatus(OrganizationStatus.PENDING);
+        applyJwtConfig(
+                organization,
+                organizationRequest.getJwksUrl(),
+                organizationRequest.getJwtIssuer(),
+                organizationRequest.getJwtPublicKey(),
+                organizationRequest.getJwtSecret(),
+                organizationRequest.isClearJwtSecret()
+        );
         organization.setCreatedAt(LocalDateTime.now());
         organization.setUpdatedAt(LocalDateTime.now());
 
@@ -90,6 +102,14 @@ public class OrganizationService {
         checkUnique(organizationRequest.getName(), organizationRequest.getSlug(), id);
         organization.setName(organizationRequest.getName());
         organization.setSlug(organizationRequest.getSlug());
+        applyJwtConfig(
+                organization,
+                organizationRequest.getJwksUrl(),
+                organizationRequest.getJwtIssuer(),
+                organizationRequest.getJwtPublicKey(),
+                organizationRequest.getJwtSecret(),
+                organizationRequest.isClearJwtSecret()
+        );
         organization.setUpdatedAt(LocalDateTime.now());
 
         auditService.record(organization, "UPDATE_ORGANIZATION", "ORGANIZATION",
@@ -277,13 +297,87 @@ public class OrganizationService {
         }
 
         organization.setName(tenantOrganizationRequest.getName());
+        applyJwtConfig(
+                organization,
+                tenantOrganizationRequest.getJwksUrl(),
+                tenantOrganizationRequest.getJwtIssuer(),
+                tenantOrganizationRequest.getJwtPublicKey(),
+                tenantOrganizationRequest.getJwtSecret(),
+                tenantOrganizationRequest.isClearJwtSecret()
+        );
         organization.setUpdatedAt(LocalDateTime.now());
 
         auditService.record(organization, "UPDATE_OWN_ORGANIZATION", "ORGANIZATION",
                 organization.getId().toString(), startedAt,
-                "Tenant updated its organization name");
+                "Tenant updated its organization settings");
+
+        configurationEventService.publish("ORGANIZATION_UPDATED", organization.getId(),
+                null, null);
 
         return OrganizationResponse.from(organization);
+    }
+
+    private void applyJwtConfig(Organization organization,
+                                String rawJwksUrl,
+                                String rawJwtIssuer,
+                                String rawJwtPublicKey,
+                                String rawJwtSecret,
+                                boolean clearJwtSecret) {
+        String jwksUrl = trimToNull(rawJwksUrl);
+        if (jwksUrl != null) {
+            try {
+                URI uri = URI.create(jwksUrl);
+                if ((!"http".equalsIgnoreCase(uri.getScheme()) &&
+                        !"https".equalsIgnoreCase(uri.getScheme())) ||
+                        uri.getHost() == null || uri.getHost().isBlank()) {
+                    throw new IllegalArgumentException();
+                }
+            } catch (IllegalArgumentException ex) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "jwksUrl must be a valid HTTP or HTTPS URL");
+            }
+        }
+
+        String jwtPublicKey = trimToNull(rawJwtPublicKey);
+        if (jwtPublicKey != null) {
+            validateRsaPublicKey(jwtPublicKey);
+        }
+
+        String jwtSecret = trimToNull(rawJwtSecret);
+        if (jwtSecret != null && jwtSecret.length() < 32) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "jwtSecret must be at least 32 characters for HS256");
+        }
+
+        organization.setJwksUrl(jwksUrl);
+        organization.setJwtIssuer(trimToNull(rawJwtIssuer));
+        organization.setJwtPublicKey(jwtPublicKey);
+
+        if (clearJwtSecret) {
+            organization.setJwtSecret(null);
+        } else if (jwtSecret != null) {
+            organization.setJwtSecret(jwtSecret);
+        }
+    }
+
+    private void validateRsaPublicKey(String pemOrBase64) {
+        try {
+            String normalized = pemOrBase64
+                    .replace("-----BEGIN PUBLIC KEY-----", "")
+                    .replace("-----END PUBLIC KEY-----", "")
+                    .replaceAll("\\s+", "");
+            byte[] decoded = Base64.getDecoder().decode(normalized);
+            KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(decoded));
+        } catch (Exception ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "jwtPublicKey must be a valid X.509 RSA public key (PEM or Base64)");
+        }
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
 

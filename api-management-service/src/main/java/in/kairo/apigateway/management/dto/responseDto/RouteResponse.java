@@ -25,9 +25,11 @@ public class RouteResponse {
     private Integer requestsPerMinute;
     private Integer responseTimeoutMs;
     private boolean idempotencyEnabled;
+    private boolean authRequired;
     private boolean active;
     private Long configurationVersion;
     private Set<String> allowedMethods;
+    private Set<String> allowedRoles;
     private List<HeaderRuleResponse> headerRules;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -42,7 +44,8 @@ public class RouteResponse {
         return new RouteResponse(apiRoute.getId(), apiRoute.getOrganization().getId(), apiRoute.getRouteId(),
                 apiRoute.getName(), apiRoute.getPathPattern(), apiRoute.getTargetBaseUrl(), apiRoute.getTargetPathPrefix(),
                 apiRoute.getRequestPerMinute(), apiRoute.getResponseTimeoutMs(), apiRoute.isIdempotencyEnabled(),
-                apiRoute.isActive(), apiRoute.getConfigurationVersion(), apiRoute.getAllowedMethods(), rules,
+                apiRoute.isAuthRequired(), apiRoute.isActive(), apiRoute.getConfigurationVersion(),
+                apiRoute.getAllowedMethods(), apiRoute.getAllowedRoles(), rules,
                 apiRoute.getCreatedAt(), apiRoute.getUpdatedAt());
     }
 }

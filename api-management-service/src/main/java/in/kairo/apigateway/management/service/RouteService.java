@@ -4,6 +4,7 @@ import in.kairo.apigateway.management.dto.requestDto.HeaderRuleRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteStatusRequest;
 import in.kairo.apigateway.management.dto.responseDto.AuditRecordResponse;
+import in.kairo.apigateway.management.dto.responseDto.GatewayRouteConfigResponse;
 import in.kairo.apigateway.management.dto.responseDto.HeaderRuleResponse;
 import in.kairo.apigateway.management.dto.responseDto.PagedResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteResponse;
@@ -234,9 +235,13 @@ public class RouteService {
         request.setRequestsPerMinute(snapshot.getRequestsPerMinute());
         request.setResponseTimeoutMs(snapshot.getResponseTimeoutMs());
         request.setIdempotencyEnabled(snapshot.isIdempotencyEnabled());
+        request.setAuthRequired(snapshot.isAuthRequired());
         request.setActive(snapshot.isActive());
         request.setAllowedMethods(snapshot.getAllowedMethods() != null
                 ? new HashSet<>(snapshot.getAllowedMethods())
+                : new HashSet<>());
+        request.setAllowedRoles(snapshot.getAllowedRoles() != null
+                ? new HashSet<>(snapshot.getAllowedRoles())
                 : new HashSet<>());
 
         List<HeaderRuleRequest> rules = new ArrayList<>();
@@ -276,9 +281,11 @@ public class RouteService {
         apiRoute.setRequestPerMinute(routeRequest.getRequestsPerMinute());
         apiRoute.setResponseTimeoutMs(routeRequest.getResponseTimeoutMs());
         apiRoute.setIdempotencyEnabled(routeRequest.isIdempotencyEnabled());
+        apiRoute.setAuthRequired(routeRequest.isAuthRequired());
         apiRoute.setActive(routeRequest.isActive());
         apiRoute.setUpdatedAt(LocalDateTime.now());
         apiRoute.setAllowedMethods(normalizeMethods(routeRequest.getAllowedMethods()));
+        apiRoute.setAllowedRoles(normalizeRoles(routeRequest.getAllowedRoles()));
 
         if (apiRoute.getRouteHeaderRules() == null) {
             apiRoute.setRouteHeaderRules(new ArrayList<>());
@@ -333,6 +340,12 @@ public class RouteService {
         }
 
         normalizeMethods(routeRequest.getAllowedMethods());
+        normalizeRoles(routeRequest.getAllowedRoles());
+
+        if (routeRequest.isAuthRequired() && !hasJwtVerificationConfig(organization)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Organization must configure jwksUrl, jwtPublicKey, or jwtSecret before enabling authRequired");
+        }
 
         for(HeaderRuleRequest rule : routeRequest.getHeaderRules()) {
             String direction = rule.getDirection().toUpperCase(Locale.ENGLISH);
@@ -421,12 +434,39 @@ public class RouteService {
         return normalized;
     }
 
+    private Set<String> normalizeRoles(Set<String> allowedRoles) {
+        Set<String> normalized = new HashSet<>();
+        if (allowedRoles == null) {
+            return normalized;
+        }
+        for (String role : allowedRoles) {
+            if (role == null || role.trim().isEmpty()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "allowedRoles must not contain blank values");
+            }
+            normalized.add(role.trim().toUpperCase(Locale.ENGLISH));
+        }
+        return normalized;
+    }
+
+    private boolean hasJwtVerificationConfig(Organization organization) {
+        return hasText(organization.getJwksUrl())
+                || hasText(organization.getJwtPublicKey())
+                || hasText(organization.getJwtSecret());
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
 
     //GATEWAY METHODS
     @Transactional(readOnly = true)
-    public List<RouteResponse> findAllActiveForGateway() {
-        return toResponse(
-                apiRouteRepository.findAllByActiveTrueAndOrganizationStatus(OrganizationStatus.ACTIVE));
+    public List<GatewayRouteConfigResponse> findAllActiveForGateway() {
+        List<GatewayRouteConfigResponse> response = new ArrayList<>();
+        for (ApiRoute apiRoute : apiRouteRepository.findAllByActiveTrueAndOrganizationStatus(OrganizationStatus.ACTIVE)) {
+            response.add(GatewayRouteConfigResponse.from(apiRoute));
+        }
+        return response;
     }
 
     private void saveVersion(ApiRoute apiRoute, String changeType) {

@@ -43,10 +43,13 @@ public class RouteRequest {
     private Integer responseTimeoutMs;
 
     private boolean idempotencyEnabled;
+    private boolean authRequired;
     private boolean active;
 
     @NotEmpty
     private Set<@NotBlank String> allowedMethods = new HashSet<String>();
+
+    private Set<@NotBlank String> allowedRoles = new HashSet<String>();
 
     @NotNull
     private List<@Valid HeaderRuleRequest> headerRules = new ArrayList<HeaderRuleRequest>();
