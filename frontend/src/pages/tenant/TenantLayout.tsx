@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { logout } from '@/features/auth/authSlice'
-import { Route, Building2, ShieldCheck } from 'lucide-react'
+import { Route, Building2, ShieldCheck, BarChart3 } from 'lucide-react'
 import KairoLogo from '@/components/common/KairoLogo'
 
 export default function TenantLayout() {
@@ -49,6 +49,14 @@ export default function TenantLayout() {
           >
             <ShieldCheck size={16} />
             <span>Audit Records</span>
+          </NavLink>
+
+          <NavLink
+            to="/tenant/analytics"
+            className={({ isActive }) => (isActive ? 'active' : '')}
+          >
+            <BarChart3 size={16} />
+            <span>Analytics</span>
           </NavLink>
         </nav>
 

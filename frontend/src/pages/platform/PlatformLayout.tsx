@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { logout } from '@/features/auth/authSlice'
-import { Building2 } from 'lucide-react'
+import { BarChart3, Building2 } from 'lucide-react'
 import KairoLogo from '@/components/common/KairoLogo'
 
 export default function PlatformLayout() {
@@ -33,6 +33,14 @@ export default function PlatformLayout() {
           >
             <Building2 size={16} />
             <span>Organizations</span>
+          </NavLink>
+
+          <NavLink
+            to="/platform/analytics"
+            className={({ isActive }) => (isActive ? 'active' : '')}
+          >
+            <BarChart3 size={16} />
+            <span>Analytics</span>
           </NavLink>
         </nav>
 

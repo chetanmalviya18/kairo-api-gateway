@@ -14,6 +14,7 @@ import TenantOrganizationPage from '@/pages/tenant/TenantOrganizationPage'
 import RoutesPage from '@/pages/tenant/RoutesPage'
 import HeaderRulesPage from '@/pages/tenant/HeaderRulesPage'
 import TenantAuditRecordsPage from '@/pages/tenant/TenantAuditRecordsPage'
+import AnalyticsPage from '@/pages/AnalyticsPage'
 
 function getDefaultRouteForRole(role: string | null) {
   if (role === 'PLATFORM_ADMIN') return '/platform'
@@ -61,6 +62,7 @@ const router = createBrowserRouter([
           { path: 'organizations/:orgId', element: <OrganizationDetailPage /> },
           { path: 'organizations/:orgId/admins', element: <TenantAdminsPage /> },
           { path: 'organizations/:orgId/admin', element: <TenantAdminsPage /> },
+          { path: 'analytics', element: <AnalyticsPage /> },
         ],
       },
     ],
@@ -80,6 +82,7 @@ const router = createBrowserRouter([
           { path: 'routes/:routeId/headers', element: <HeaderRulesPage /> },
           { path: 'organization', element: <TenantOrganizationPage /> },
           { path: 'audit-records', element: <TenantAuditRecordsPage /> },
+          { path: 'analytics', element: <AnalyticsPage /> },
         ],
       },
     ],
