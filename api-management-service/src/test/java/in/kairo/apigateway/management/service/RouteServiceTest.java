@@ -124,6 +124,49 @@ public class RouteServiceTest {
                 .extracting(e -> ((ApiException) e).getHttpStatus())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
     }
+
+    @Test
+    void create_fails_whenTargetBaseUrlTargetsPrivateOrInternalNetwork() {
+        when(tenantContext.getTenantOrganization()).thenReturn(testOrg);
+
+        for (String blockedUrl : List.of(
+                "http://localhost:8081",
+                "http://127.0.0.1:8081",
+                "http://169.254.169.254",
+                "http://10.0.0.5:8080",
+                "http://192.168.1.10:8080",
+                "http://metadata.google.internal"
+        )) {
+            RouteRequest request = validRouteRequest("kairo", "ssrf-route");
+            request.setTargetBaseUrl(blockedUrl);
+            assertThatThrownBy(() -> routeService.create(request))
+                    .isInstanceOf(ApiException.class)
+                    .hasMessage("targetBaseUrl must not target private or internal network addresses")
+                    .extracting(e -> ((ApiException) e).getHttpStatus())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @Test
+    void create_success_whenPrivateTargetExplicitlyAllowed() {
+        RouteService localDevRouteService = new RouteService(
+                tenantContext, apiRouteRepository, versionRepository,
+                objectMapper, auditService, auditRecordRepository, configurationEventService, true
+        );
+        RouteRequest request = validRouteRequest("kairo", "local-demo-route");
+        request.setTargetBaseUrl("http://localhost:8090");
+
+        when(tenantContext.getTenantOrganization()).thenReturn(testOrg);
+        when(apiRouteRepository.existsByOrganizationIdAndRouteId(10L, "local-demo-route")).thenReturn(false);
+        when(apiRouteRepository.save(any())).thenAnswer(inv -> {
+            ApiRoute route = inv.getArgument(0);
+            route.setId(102L);
+            return route;
+        });
+
+        RouteResponse response = localDevRouteService.create(request);
+        assertThat(response.getTargetBaseUrl()).isEqualTo("http://localhost:8090");
+    }
     @Test
     void create_success_withCustomHttpMethod() {
         RouteRequest request = validRouteRequest("kairo", "custom-route");

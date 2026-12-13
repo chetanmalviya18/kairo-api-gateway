@@ -12,13 +12,17 @@ import in.kairo.apigateway.management.exception.ApiException;
 import in.kairo.apigateway.management.repository.ApiRouteRepository;
 import in.kairo.apigateway.management.repository.ControlPlaneAuditRecordRepository;
 import in.kairo.apigateway.management.repository.RouteConfigurationVersionRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -32,10 +36,22 @@ public class RouteService {
     private final AuditService auditService;
     private final ControlPlaneAuditRecordRepository auditRecordRepository;
     private final GatewayConfigurationEventService configurationEventService;
+    private final boolean allowPrivateTargets;
 
     public RouteService(TenantContext tenantContext, ApiRouteRepository apiRouteRepository,
-                        RouteConfigurationVersionRepository versionRepository, ObjectMapper objectMapper, AuditService auditService, ControlPlaneAuditRecordRepository auditRecordRepository, GatewayConfigurationEventService configurationEventService
-    ) {
+                        RouteConfigurationVersionRepository versionRepository, ObjectMapper objectMapper,
+                        AuditService auditService, ControlPlaneAuditRecordRepository auditRecordRepository,
+                        GatewayConfigurationEventService configurationEventService) {
+        this(tenantContext, apiRouteRepository, versionRepository, objectMapper,
+                auditService, auditRecordRepository, configurationEventService, false);
+    }
+
+    @Autowired
+    public RouteService(TenantContext tenantContext, ApiRouteRepository apiRouteRepository,
+                        RouteConfigurationVersionRepository versionRepository, ObjectMapper objectMapper,
+                        AuditService auditService, ControlPlaneAuditRecordRepository auditRecordRepository,
+                        GatewayConfigurationEventService configurationEventService,
+                        @Value("${gateway.routing.allow-private-targets:false}") boolean allowPrivateTargets) {
         this.tenantContext = tenantContext;
         this.apiRouteRepository = apiRouteRepository;
         this.versionRepository = versionRepository;
@@ -43,6 +59,7 @@ public class RouteService {
         this.auditService = auditService;
         this.auditRecordRepository = auditRecordRepository;
         this.configurationEventService = configurationEventService;
+        this.allowPrivateTargets = allowPrivateTargets;
     }
 
     @Transactional
@@ -222,14 +239,21 @@ public class RouteService {
         if(!routeRequest.getTargetPathPrefix().startsWith("/"))
             throw new ApiException(HttpStatus.BAD_REQUEST, "targetPathPrefix must start with /");
 
+        URI targetUri;
         try {
-            URI uri = URI.create(routeRequest.getTargetBaseUrl());
-            if(!"http".equalsIgnoreCase(uri.getScheme()) &&
-                !"https".equalsIgnoreCase(uri.getScheme())) {
+            targetUri = URI.create(routeRequest.getTargetBaseUrl());
+            if ((!"http".equalsIgnoreCase(targetUri.getScheme()) &&
+                    !"https".equalsIgnoreCase(targetUri.getScheme())) ||
+                    targetUri.getHost() == null || targetUri.getHost().isBlank() ||
+                    targetUri.getUserInfo() != null) {
                 throw new IllegalArgumentException();
             }
         } catch (IllegalArgumentException e) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "targetBaseUrl must be a valid HTTP or HTTPS URL");
+        }
+
+        if (!allowPrivateTargets) {
+            validateNotPrivateTarget(targetUri.getHost());
         }
 
         normalizeMethods(routeRequest.getAllowedMethods());
@@ -253,6 +277,57 @@ public class RouteService {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "ADD header rules require headerValue");
             }
         }
+    }
+
+    private void validateNotPrivateTarget(String rawHost) {
+        String host = rawHost.toLowerCase(Locale.ENGLISH);
+        if (host.startsWith("[") && host.endsWith("]")) {
+            host = host.substring(1, host.length() - 1);
+        }
+
+        if ("localhost".equals(host) || "ip6-localhost".equals(host) ||
+                "metadata.google.internal".equals(host) ||
+                host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "targetBaseUrl must not target private or internal network addresses");
+        }
+
+        try {
+            for (InetAddress address : InetAddress.getAllByName(host)) {
+                if (isDisallowedAddress(address)) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST,
+                            "targetBaseUrl must not target private or internal network addresses");
+                }
+            }
+        } catch (UnknownHostException ignored) {
+            // Non-local DNS names may not resolve in isolated/offline environments
+        }
+    }
+
+    private boolean isDisallowedAddress(InetAddress address) {
+        if (address.isAnyLocalAddress() || address.isLoopbackAddress() ||
+                address.isLinkLocalAddress() || address.isSiteLocalAddress() ||
+                address.isMulticastAddress()) {
+            return true;
+        }
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 4) {
+            int first = bytes[0] & 0xFF;
+            int second = bytes[1] & 0xFF;
+            if (first == 0) {
+                return true;
+            }
+            // CGNAT 100.64.0.0/10
+            if (first == 100 && (second & 0xC0) == 64) {
+                return true;
+            }
+        } else if (bytes.length == 16) {
+            // Unique Local IPv6 fc00::/7
+            if ((bytes[0] & 0xFE) == 0xFC) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Set<String> normalizeMethods(Set<String> allowedMethods) {
