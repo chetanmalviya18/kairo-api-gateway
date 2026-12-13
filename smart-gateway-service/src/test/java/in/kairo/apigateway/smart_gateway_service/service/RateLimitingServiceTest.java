@@ -6,6 +6,7 @@ import in.kairo.apigateway.smart_gateway_service.model.RateLimitResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -64,6 +65,14 @@ class RateLimitingServiceTest {
         assertThat(result.getLimit()).isEqualTo(10);
         assertThat(result.getRemaining()).isEqualTo(7);
         assertThat(result.getRetryAfterSeconds()).isEqualTo(45);
+
+        ArgumentCaptor<RedisScript> scriptCaptor = ArgumentCaptor.forClass(RedisScript.class);
+        verify(stringRedisTemplate).execute(scriptCaptor.capture(), eq(List.of(expectedKey)), eq("60"));
+        String lua = scriptCaptor.getValue().getScriptAsString();
+        assertThat(lua)
+                .contains("if current == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end;")
+                .contains("redis.call('TTL', KEYS[1])")
+                .doesNotContain("redis.call('TTL', KEYS[1], ARGV[1])");
     }
 
     @Test
