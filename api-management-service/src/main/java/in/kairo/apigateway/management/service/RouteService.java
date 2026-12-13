@@ -4,6 +4,7 @@ import in.kairo.apigateway.management.dto.requestDto.HeaderRuleRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteStatusRequest;
 import in.kairo.apigateway.management.dto.responseDto.AuditRecordResponse;
+import in.kairo.apigateway.management.dto.responseDto.PagedResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteVersionResponse;
 import in.kairo.apigateway.management.entity.*;
@@ -14,6 +15,8 @@ import in.kairo.apigateway.management.repository.ControlPlaneAuditRecordReposito
 import in.kairo.apigateway.management.repository.RouteConfigurationVersionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -395,5 +398,33 @@ public class RouteService {
             responses.add(AuditRecordResponse.from(record));
         }
         return responses;
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<AuditRecordResponse> getAuditRecords(int page, int size) {
+        Organization organization = tenantContext.getTenantOrganization();
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+
+        Page<ControlPlaneAuditRecord> result = auditRecordRepository
+                .findAllByOrganizationIdOrderByCreatedAtDesc(
+                        organization.getId(),
+                        PageRequest.of(safePage, safeSize)
+                );
+
+        List<AuditRecordResponse> content = new ArrayList<>();
+        for (ControlPlaneAuditRecord record : result.getContent()) {
+            content.add(AuditRecordResponse.from(record));
+        }
+
+        return new PagedResponse<>(
+                content,
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages(),
+                result.isFirst(),
+                result.isLast()
+        );
     }
 }

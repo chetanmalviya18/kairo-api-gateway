@@ -4,6 +4,7 @@ import in.kairo.apigateway.management.dto.requestDto.HeaderRuleRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteStatusRequest;
 import in.kairo.apigateway.management.dto.responseDto.AuditRecordResponse;
+import in.kairo.apigateway.management.dto.responseDto.PagedResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteVersionResponse;
 import in.kairo.apigateway.management.entity.*;
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.ObjectMapper;
 
@@ -426,5 +429,35 @@ public class RouteServiceTest {
         assertThat(records.get(0).getAction()).isEqualTo("CREATE_ROUTE");
         assertThat(records.get(0).getResourceId()).isEqualTo("users-route");
         assertThat(records.get(0).getResourceType()).isEqualTo("API_ROUTE");
+    }
+
+    @Test
+    void getAuditRecordsPaged_clampsBoundsAndReturnsPagedResponse() {
+        when(tenantContext.getTenantOrganization()).thenReturn(testOrg);
+
+        ControlPlaneAuditRecord record = new ControlPlaneAuditRecord();
+        record.setId(2L);
+        record.setOrganization(testOrg);
+        record.setActor("admin@kairo");
+        record.setAction("UPDATE_ROUTE");
+        record.setResourceType("API_ROUTE");
+        record.setResourceId("users-route");
+        record.setDurationMs(12L);
+        record.setResult("SUCCESS");
+        record.setCreatedAt(LocalDateTime.now());
+
+        PageRequest expectedPageable = PageRequest.of(0, 100);
+        when(auditRecordRepository.findAllByOrganizationIdOrderByCreatedAtDesc(10L, expectedPageable))
+                .thenReturn(new PageImpl<>(List.of(record), expectedPageable, 105));
+
+        PagedResponse<AuditRecordResponse> paged = routeService.getAuditRecords(-1, 500);
+
+        assertThat(paged.getContent()).hasSize(1);
+        assertThat(paged.getPage()).isZero();
+        assertThat(paged.getSize()).isEqualTo(100);
+        assertThat(paged.getTotalElements()).isEqualTo(105);
+        assertThat(paged.getTotalPages()).isEqualTo(2);
+        assertThat(paged.isFirst()).isTrue();
+        assertThat(paged.isLast()).isFalse();
     }
 }

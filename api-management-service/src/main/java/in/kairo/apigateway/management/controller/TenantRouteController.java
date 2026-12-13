@@ -3,6 +3,7 @@ package in.kairo.apigateway.management.controller;
 import in.kairo.apigateway.management.dto.requestDto.RouteRequest;
 import in.kairo.apigateway.management.dto.requestDto.RouteStatusRequest;
 import in.kairo.apigateway.management.dto.responseDto.AuditRecordResponse;
+import in.kairo.apigateway.management.dto.responseDto.PagedResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteResponse;
 import in.kairo.apigateway.management.dto.responseDto.RouteVersionResponse;
 import in.kairo.apigateway.management.service.RouteService;
@@ -62,7 +63,9 @@ public class TenantRouteController {
     }
 
     @GetMapping("/audit-records")
-    public ResponseEntity<List<AuditRecordResponse>> getAuditRecords() {
-        return ResponseEntity.ok(routeService.getAuditRecords());
+    public ResponseEntity<PagedResponse<AuditRecordResponse>> getAuditRecords(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(routeService.getAuditRecords(page, size));
     }
 }

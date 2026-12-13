@@ -1,19 +1,28 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getAuditRecords } from '@/features/routes/routeApi'
+import { parseApiError } from '@/lib/errorHandler'
+import FormErrorBanner from '@/components/common/FormErrorBanner'
+
+const PAGE_SIZE = 20
 
 export default function TenantAuditRecordsPage() {
   const [searchTerm, setSearchTerm] = useState('')
+  const [page, setPage] = useState(0)
 
   const {
-    data: records = [],
+    data,
     isLoading,
     isRefetching,
+    isError,
+    error,
     refetch,
   } = useQuery({
-    queryKey: ['tenant-audit-records'],
-    queryFn: getAuditRecords,
+    queryKey: ['tenant-audit-records', page, PAGE_SIZE],
+    queryFn: () => getAuditRecords(page, PAGE_SIZE),
   })
+
+  const records = data?.content ?? []
 
   const filtered = records.filter((r) => {
     const q = searchTerm.toLowerCase()
@@ -46,6 +55,10 @@ export default function TenantAuditRecordsPage() {
           {isRefetching ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
+
+      {isError && (
+        <FormErrorBanner error={parseApiError(error, 'Failed to load audit records')} className="mb-4" />
+      )}
 
       {/* Table Card */}
       <div className="table-card">
@@ -136,6 +149,32 @@ export default function TenantAuditRecordsPage() {
             </tbody>
           </table>
         </div>
+
+        {data && data.totalPages > 0 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-line text-xs text-muted">
+            <span>
+              Page {data.page + 1} of {data.totalPages} ({data.totalElements} records)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="button button-quiet py-1 px-2.5 h-auto min-h-0 text-xs"
+                disabled={data.first || isLoading}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="button button-quiet py-1 px-2.5 h-auto min-h-0 text-xs"
+                disabled={data.last || isLoading}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   )

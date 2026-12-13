@@ -76,6 +76,16 @@ export interface AuditRecordResponse {
   createdAt: string
 }
 
+export interface PagedResponse<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  first: boolean
+  last: boolean
+}
+
 // ── Tenant Route Endpoints ───────────────────────────────────────────────────
 
 export const getRoutes = async (): Promise<ApiRoute[]> => {
@@ -115,7 +125,12 @@ export const getRouteVersions = async (routeId: string): Promise<RouteVersionRes
   return res.data
 }
 
-export const getAuditRecords = async (): Promise<AuditRecordResponse[]> => {
-  const res = await apiClient.get<AuditRecordResponse[]>('/api/tenant/audit-records')
+export const getAuditRecords = async (
+  page = 0,
+  size = 20
+): Promise<PagedResponse<AuditRecordResponse>> => {
+  const res = await apiClient.get<PagedResponse<AuditRecordResponse>>('/api/tenant/audit-records', {
+    params: { page, size },
+  })
   return res.data
 }
