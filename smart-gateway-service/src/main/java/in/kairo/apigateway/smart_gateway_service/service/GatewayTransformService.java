@@ -43,6 +43,7 @@ public class GatewayTransformService {
             "trailer",
             "transfer-encoding",
             "upgrade",
+            "expect",
             "content-length"
     );
 
