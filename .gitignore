@@ -40,3 +40,6 @@ Thumbs.db
 **/node_modules/
 **/coverage/
 **/dist/
+
+# Local-only testing targets
+demo-services/
