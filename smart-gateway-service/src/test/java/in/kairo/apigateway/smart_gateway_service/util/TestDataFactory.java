@@ -18,6 +18,21 @@ public class TestDataFactory {
             Set<String> allowedMethods,
             Integer requestsPerMinute
     ) {
+        return gatewayRoute(id, organizationId, routeId, pathPattern, allowedMethods,
+                requestsPerMinute, false, Collections.emptySet(), null);
+    }
+
+    public static GatewayRoute gatewayRoute(
+            Long id,
+            Long organizationId,
+            String routeId,
+            String pathPattern,
+            Set<String> allowedMethods,
+            Integer requestsPerMinute,
+            boolean authRequired,
+            Set<String> allowedRoles,
+            GatewayRoute.JwtConfig jwtConfig
+    ) {
         return new GatewayRoute(
                 id,
                 organizationId,
@@ -29,10 +44,13 @@ public class TestDataFactory {
                 requestsPerMinute,
                 5000,
                 false,
+                authRequired,
                 true,
                 1L,
                 allowedMethods,
+                allowedRoles,
                 Collections.<HeaderRule>emptyList(),
+                jwtConfig,
                 LocalDateTime.now(),
                 LocalDateTime.now()
         );
@@ -48,5 +66,15 @@ public class TestDataFactory {
 
     public static GatewayRoute activeRouteWithMethods(String routeId, String pathPattern, List<String> methods) {
         return gatewayRoute(1L, 10L, routeId, pathPattern, Set.copyOf(methods), 100);
+    }
+
+    public static GatewayRoute protectedRoute(
+            String routeId,
+            String pathPattern,
+            Set<String> allowedRoles,
+            GatewayRoute.JwtConfig jwtConfig
+    ) {
+        return gatewayRoute(1L, 10L, routeId, pathPattern, Set.of("GET", "POST"), 100,
+                true, allowedRoles, jwtConfig);
     }
 }

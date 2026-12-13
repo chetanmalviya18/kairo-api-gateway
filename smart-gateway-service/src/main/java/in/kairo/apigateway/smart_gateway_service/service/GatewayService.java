@@ -1,5 +1,7 @@
 package in.kairo.apigateway.smart_gateway_service.service;
 
+import in.kairo.apigateway.smart_gateway_service.exception.GatewayPolicyException;
+import in.kairo.apigateway.smart_gateway_service.model.AuthenticatedCaller;
 import in.kairo.apigateway.smart_gateway_service.model.CompiledRoute;
 import in.kairo.apigateway.smart_gateway_service.dto.GatewayRoute;
 import in.kairo.apigateway.smart_gateway_service.dto.GatewayErrorResponse;
@@ -23,11 +25,16 @@ public class GatewayService {
     private final RouteRegistry routeRegistry;
     private final ObjectMapper objectMapper;
     private final RateLimitingService rateLimitingService;
+    private final TenantJwtValidationService tenantJwtValidationService;
 
-    public GatewayService(RouteRegistry routeRegistry, ObjectMapper objectMapper, RateLimitingService rateLimitingService) {
+    public GatewayService(RouteRegistry routeRegistry,
+                          ObjectMapper objectMapper,
+                          RateLimitingService rateLimitingService,
+                          TenantJwtValidationService tenantJwtValidationService) {
         this.routeRegistry = routeRegistry;
         this.objectMapper = objectMapper;
         this.rateLimitingService = rateLimitingService;
+        this.tenantJwtValidationService = tenantJwtValidationService;
     }
 
     public ResponseEntity<byte[]> handle(HttpServletRequest request) {
@@ -62,6 +69,14 @@ public class GatewayService {
                     correlationId, headers);
         }
 
+        //1b. Multi-tenant customer JWT & role check
+        Optional<AuthenticatedCaller> authenticatedCaller;
+        try {
+            authenticatedCaller = tenantJwtValidationService.validate(gatewayRoute, request);
+        } catch (GatewayPolicyException exception) {
+            return error(exception.getStatus(), exception.getMessage(), correlationId, null);
+        }
+
         //2. To find Rate limiting rules and apply it.
         RateLimitResult rateLimit = rateLimitingService.check(gatewayRoute, request.getRemoteAddr());
 
@@ -80,17 +95,15 @@ public class GatewayService {
         }
 
         //3. Idempotency
-
-
         //4. Header rules
-
         //5. Redirect our endpoint to target
-
         //6. Header rules on response
-
         //7. Store response if idempotency enabled
-
-        //8. Return result to client
+        //8. Return result to client (Phase 2B will complete proxy forwarding)
+        return error(HttpStatus.NOT_IMPLEMENTED,
+                "Gateway proxy forwarding is not yet implemented",
+                correlationId,
+                policyHeaders);
     }
 
     private String correlationId(HttpServletRequest request) {

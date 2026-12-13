@@ -36,6 +36,9 @@ class GatewayServiceTest {
     private RateLimitingService rateLimitingService;
 
     @Mock
+    private TenantJwtValidationService tenantJwtValidationService;
+
+    @Mock
     private HttpServletRequest request;
 
     private ObjectMapper objectMapper;
@@ -44,7 +47,12 @@ class GatewayServiceTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        gatewayService = new GatewayService(routeRegistry, objectMapper, rateLimitingService);
+        gatewayService = new GatewayService(
+                routeRegistry,
+                objectMapper,
+                rateLimitingService,
+                tenantJwtValidationService
+        );
     }
 
     private CompiledRoute compiledRoute(GatewayRoute route) {
@@ -150,5 +158,53 @@ class GatewayServiceTest {
         assertThatThrownBy(() -> gatewayService.handle(request))
                 .isInstanceOf(GatewayPolicyException.class)
                 .hasMessage("Rate limiting is temporarily unavailable");
+    }
+
+    @Test
+    void handle_returns401_whenTenantJwtValidationFails() {
+        GatewayRoute route = activeRouteWithMethods("users-route", "/kairo/users/**", List.of("GET"));
+        when(request.getHeader("X-Correlation-Id")).thenReturn("corr-401");
+        when(request.getRequestURI()).thenReturn("/kairo/users/1");
+        when(request.getMethod()).thenReturn("GET");
+        when(routeRegistry.find("/kairo/users/1")).thenReturn(Optional.of(compiledRoute(route)));
+        when(tenantJwtValidationService.validate(route, request))
+                .thenThrow(new GatewayPolicyException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Missing or invalid Bearer token",
+                        "UNAUTHORIZED"
+                ));
+
+        ResponseEntity<byte[]> response = gatewayService.handle(request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getFirst("X-Correlation-Id")).isEqualTo("corr-401");
+        Map<?, ?> body = objectMapper.readValue(response.getBody(), Map.class);
+        assertThat(body.get("status")).isEqualTo(401);
+        assertThat(body.get("message")).isEqualTo("Missing or invalid Bearer token");
+        verifyNoInteractions(rateLimitingService);
+    }
+
+    @Test
+    void handle_returns403_whenTenantRoleCheckFails() {
+        GatewayRoute route = activeRouteWithMethods("users-route", "/kairo/users/**", List.of("GET"));
+        when(request.getHeader("X-Correlation-Id")).thenReturn("corr-403");
+        when(request.getRequestURI()).thenReturn("/kairo/users/1");
+        when(request.getMethod()).thenReturn("GET");
+        when(routeRegistry.find("/kairo/users/1")).thenReturn(Optional.of(compiledRoute(route)));
+        when(tenantJwtValidationService.validate(route, request))
+                .thenThrow(new GatewayPolicyException(
+                        HttpStatus.FORBIDDEN,
+                        "Insufficient role permissions for this route",
+                        "FORBIDDEN"
+                ));
+
+        ResponseEntity<byte[]> response = gatewayService.handle(request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getHeaders().getFirst("X-Correlation-Id")).isEqualTo("corr-403");
+        Map<?, ?> body = objectMapper.readValue(response.getBody(), Map.class);
+        assertThat(body.get("status")).isEqualTo(403);
+        assertThat(body.get("message")).isEqualTo("Insufficient role permissions for this route");
+        verifyNoInteractions(rateLimitingService);
     }
 }
