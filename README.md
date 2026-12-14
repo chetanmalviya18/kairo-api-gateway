@@ -33,19 +33,19 @@ Built to solve real-world API gateway and control-plane challenges: **zero-downt
 
 ```mermaid
 flowchart LR
-    UI["Control Plane UI (:3000)<br/>React 19 • TypeScript • Vite"] -->|HS256 JWT + REST| MGMT["api-management-service (:8081)<br/>Tenants • Routes • Versions • Audits"]
-    UI -->|HS256 JWT + REST| ANALYTICS["analytics-service (:8082)<br/>Metrics • Slow Routes • Traces"]
-    MGMT -->|Flyway V1-V4 + JPA| MYSQL[("MySQL 8.4<br/>kairo_db")]
-    MGMT -- "AFTER_COMMIT Config Events" --> KAFKA["Apache Kafka 4.4 (:9092)"]
+    UI["Control Plane UI (:3000)<br/>React 19 • TypeScript • Vite"] -->|"HS256 JWT + REST"| MGMT["api-management-service (:8081)<br/>Tenants • Routes • Versions • Audits"]
+    UI -->|"HS256 JWT + REST"| ANALYTICS["analytics-service (:8082)<br/>Metrics • Slow Routes • Traces"]
+    MGMT -->|"Flyway V1-V4 + JPA"| MYSQL[("MySQL 8.4<br/>kairo_db")]
+    MGMT -->|"AFTER_COMMIT Config Events"| KAFKA["Apache Kafka 4.4 (:9092)"]
 
-    CLIENT["API Consumers"] -->|HTTP + X-Correlation-Id| GW["smart-gateway-service (:8080)<br/>RouteRegistry • TenantJWT • RateLimit • Idempotency • Proxy"]
-    KAFKA -->|ConfigurationEventConsumer| GW
-    GW -->|RestClient (GATEWAY_SERVICE JWT)| MGMT
-    GW -->|Lua Counters & Idempotency| REDIS[("Redis 8 (:6379)")]
-    GW -->|Prefix Rewrite + Verified Headers| UPSTREAM["Downstream Microservices"]
-    GW -- "@Async Access Events" --> KAFKA
-    KAFKA -->|AccessEventConsumer| ANALYTICS
-    ANALYTICS -->|Unique eventId Deduplication| MONGO[("MongoDB 8 (:27017)<br/>kairo_analytics")]
+    CLIENT["API Consumers"] -->|"HTTP + X-Correlation-Id"| GW["smart-gateway-service (:8080)<br/>RouteRegistry • TenantJWT • RateLimit • Idempotency • Proxy"]
+    KAFKA -->|"ConfigurationEventConsumer"| GW
+    GW -->|"RestClient - GATEWAY_SERVICE JWT"| MGMT
+    GW -->|"Lua Counters and Idempotency"| REDIS[("Redis 8 (:6379)")]
+    GW -->|"Prefix Rewrite + Verified Headers"| UPSTREAM["Downstream Microservices"]
+    GW -->|"Async Access Events"| KAFKA
+    KAFKA -->|"AccessEventConsumer"| ANALYTICS
+    ANALYTICS -->|"Unique eventId Deduplication"| MONGO[("MongoDB 8 (:27017)<br/>kairo_analytics")]
 ```
 
 ---
@@ -65,11 +65,12 @@ flowchart LR
 
 The repository includes **25 test classes (165 `@Test` methods)** covering unit, WebMvc/Security slice, Spring Boot context smoke tests (`H2 MODE=MySQL` + test profiles), and an embedded loopback end-to-end gateway pipeline test (`GatewayPipelineE2ETest`).
 
-- **GitHub Actions CI (`.github/workflows/`):**
+- **GitHub Actions CI/CD (`.github/workflows/`):**
   - [`api-management-service.yml`](./.github/workflows/api-management-service.yml)
   - [`smart-gateway-service.yml`](./.github/workflows/smart-gateway-service.yml)
   - [`analytics-service.yml`](./.github/workflows/analytics-service.yml)
   - [`frontend.yml`](./.github/workflows/frontend.yml)
+  - Backend pipelines run `mvn test` → `mvn package -DskipTests` → build thin non-root `eclipse-temurin:21-jre-alpine` images ([`Dockerfile.runtime`](./smart-gateway-service/Dockerfile.runtime)) → push `:<git-sha>` & `:latest` to Docker Hub → serialize zero-build rolling pulls on production via [`docker-compose.prod.yml`](./docker-compose.prod.yml) and [`deploy/Caddyfile`](./deploy/Caddyfile) (automatic Let's Encrypt HTTPS). Frontend deploys via Vercel ([`frontend/vercel.json`](./frontend/vercel.json)).
 
 <details>
 <summary><strong>Run Tests & Build Checks per Module</strong></summary>
