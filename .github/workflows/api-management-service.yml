@@ -1,4 +1,4 @@
-name: API Management Service — CI
+name: API Management Service — CI/CD
 
 on:
   push:
@@ -7,15 +7,15 @@ on:
       - 'api-management-service/**'
       - '.github/workflows/api-management-service.yml'
   pull_request:
-    branches: [ main, develop ]
+    branches: [main, develop]
     paths:
       - 'api-management-service/**'
       - '.github/workflows/api-management-service.yml'
-
+  workflow_dispatch:
 
 jobs:
   build-and-test:
-    name: Build & Test
+    name: Build, Test & Package JAR
     runs-on: ubuntu-latest
 
     defaults:
@@ -42,7 +42,77 @@ jobs:
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
-            name: api-management-service-jar
-            path: api-management-service/target/*.jar
-            retention-days: 7
+          name: api-management-service-jar
+          path: api-management-service/target/*.jar
+          retention-days: 7
 
+  publish-and-deploy:
+    name: Push Docker Image & Deploy to EC2
+    needs: build-and-test
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download verified JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: api-management-service-jar
+          path: api-management-service/target
+
+      - name: Check Docker Hub & EC2 secrets
+        id: check
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "can_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "can_publish=false" >> "$GITHUB_OUTPUT"
+            echo "Docker Hub secrets not set — skipping image push."
+          fi
+          if [ -n "$EC2_HOST" ] && [ -n "$EC2_USER" ] && [ -n "$EC2_SSH_KEY" ]; then
+            echo "can_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "can_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "EC2 SSH secrets not set — skipping automated EC2 deploy."
+          fi
+
+      - name: Log in to Docker Hub
+        if: steps.check.outputs.can_publish == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push runtime image
+        if: steps.check.outputs.can_publish == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./api-management-service
+          file: ./api-management-service/Dockerfile.runtime
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/kairo-api-management-service:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/kairo-api-management-service:latest
+
+      - name: Deploy new image to EC2
+        if: steps.check.outputs.can_publish == 'true' && steps.check.outputs.can_deploy == 'true'
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/deploy_key "$EC2_USER@$EC2_HOST" \
+            "cd ~/kairo-api-gateway && git pull origin main && DOCKERHUB_USERNAME=$DOCKERHUB_USERNAME docker compose -f docker-compose.prod.yml pull api-management-service && DOCKERHUB_USERNAME=$DOCKERHUB_USERNAME docker compose -f docker-compose.prod.yml up -d --no-deps api-management-service && docker image prune -f"
+          rm -f ~/.ssh/deploy_key

@@ -63,8 +63,7 @@ services:
       KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
 
   api-management-service:
-    build:
-      context: ./api-management-service
+    image: ${DOCKERHUB_USERNAME}/kairo-api-management-service:${IMAGE_TAG:-latest}
     container_name: kairo-api-management-service
     restart: unless-stopped
     depends_on:
@@ -85,8 +84,7 @@ services:
       KAIRO_ALLOW_PRIVATE_TARGETS: ${KAIRO_ALLOW_PRIVATE_TARGETS:-false}
 
   smart-gateway-service:
-    build:
-      context: ./smart-gateway-service
+    image: ${DOCKERHUB_USERNAME}/kairo-smart-gateway-service:${IMAGE_TAG:-latest}
     container_name: kairo-smart-gateway-service
     restart: unless-stopped
     depends_on:
@@ -111,8 +109,7 @@ services:
       KAIRO_ACCESS_EVENTS_TOPIC: ${KAIRO_ACCESS_EVENTS_TOPIC:-gateway-access-events}
 
   analytics-service:
-    build:
-      context: ./analytics-service
+    image: ${DOCKERHUB_USERNAME}/kairo-analytics-service:${IMAGE_TAG:-latest}
     container_name: kairo-analytics-service
     restart: unless-stopped
     depends_on:
