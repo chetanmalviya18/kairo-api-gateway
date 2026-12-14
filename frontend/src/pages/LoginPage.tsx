@@ -17,6 +17,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
+  const demoUsername = import.meta.env.VITE_DEMO_USERNAME?.trim() ?? ''
+  const demoPassword = import.meta.env.VITE_DEMO_PASSWORD ?? ''
+  const hasDemoCredentials = demoUsername.length > 0 && demoPassword.length > 0
+
   // Redirect authenticated users away from the login page
   if (token) {
     const target = role === 'PLATFORM_ADMIN' ? '/platform' : role === 'TENANT_ADMIN' ? '/tenant' : '/unauthorized'
@@ -48,6 +52,14 @@ export default function LoginPage() {
     e.preventDefault()
     if (!username.trim() || !password) return
     mutate({ username: username.trim(), password })
+  }
+
+  const handleDemoLogin = () => {
+    if (!hasDemoCredentials || isPending) return
+    if (error) reset()
+    setUsername(demoUsername)
+    setPassword(demoPassword)
+    mutate({ username: demoUsername, password: demoPassword })
   }
 
   return (
@@ -169,6 +181,24 @@ export default function LoginPage() {
               </>
             )}
           </button>
+
+          {hasDemoCredentials && (
+            <div className="demo-login-box">
+              <button
+                id="demoTenantButton"
+                type="button"
+                className="button-demo"
+                onClick={handleDemoLogin}
+                disabled={isPending}
+              >
+                <span>Try Demo Tenant ({demoUsername})</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+              <p className="demo-hint">
+                Signs in as the scoped public demo tenant (routes reset nightly).
+              </p>
+            </div>
+          )}
         </form>
       </section>
     </div>

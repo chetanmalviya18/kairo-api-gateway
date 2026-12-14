@@ -381,6 +381,48 @@
   cursor: wait;
 }
 
+.demo-login-box {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px dashed #d4ccb8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.button-demo {
+  width: 100%;
+  min-height: 42px;
+  display: inline-flex;
+  padding: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid #386641;
+  border-radius: 8px;
+  background: transparent;
+  color: #386641;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.button-demo:hover:not(:disabled) {
+  background: rgba(56, 102, 65, 0.08);
+}
+
+.button-demo:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.demo-hint {
+  margin: 0;
+  font-size: 11px;
+  color: #63756b;
+  text-align: center;
+}
+
 .button-loading {
   display: inline-flex;
   align-items: center;
