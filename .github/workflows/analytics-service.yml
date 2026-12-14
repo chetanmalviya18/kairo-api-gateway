@@ -114,5 +114,5 @@ jobs:
           printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/deploy_key "$EC2_USER@$EC2_HOST" \
-            "cd ~/kairo-api-gateway && git pull origin main && DOCKERHUB_USERNAME=$DOCKERHUB_USERNAME docker compose -f docker-compose.prod.yml pull analytics-service && DOCKERHUB_USERNAME=$DOCKERHUB_USERNAME docker compose -f docker-compose.prod.yml up -d --no-deps analytics-service && docker image prune -f"
+            "flock -w 300 /tmp/kairo-deploy.lock bash -lc 'cd ~/kairo-api-gateway && git pull origin main && DOCKERHUB_USERNAME=$DOCKERHUB_USERNAME docker compose -f docker-compose.prod.yml pull analytics-service && DOCKERHUB_USERNAME=$DOCKERHUB_USERNAME docker compose -f docker-compose.prod.yml up -d --no-deps analytics-service && docker image prune -f --filter \"until=24h\"'"
           rm -f ~/.ssh/deploy_key
